@@ -76,7 +76,7 @@ export class UsersController {
     standardSchema: accessTokenSchema,
     headers: SETS_REFRESH_COOKIE,
   })
-  @ApiErrors(400, { 409: 'Username or email already taken' }, 429)
+  @ApiErrors(400, { 409: 'Username or email already taken' })
   async register(
     @Body({ schema: createUserSchema }) dto: CreateUserDto,
     @Res({ passthrough: true }) response: unknown,

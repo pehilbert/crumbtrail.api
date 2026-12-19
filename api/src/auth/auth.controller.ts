@@ -75,8 +75,7 @@ export class AuthController {
     400,
     {
       401: 'Incorrect credentials or deactivated user (same response either way)',
-    },
-    429,
+    }
   )
   async login(
     @Body({ schema: loginSchema }) dto: LoginDto,
@@ -105,8 +104,7 @@ export class AuthController {
   @ApiErrors(
     {
       401: 'Missing, unknown, expired or reused refresh token, or deactivated user. The cookie is cleared; log in again.',
-    },
-    429,
+    }
   )
   async refresh(
     @Cookies(REFRESH_COOKIE) refreshToken: string | undefined,
