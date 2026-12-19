@@ -71,9 +71,7 @@ export const envSchema = z
       .default('strict'),
     /** Browser origins allowed to call the API (CORS with credentials, and CSRF trusted origins). */
     CORS_ORIGINS: originList,
-    /** Set to "false" to turn off rate limiting (used by the e2e tests). */
-    THROTTLE_ENABLED: booleanString,
-    /** Set to "false" to turn off the database-backed limits on password reset (used by the e2e tests). */
+    /** Set to "false" to turn off the database-backed rate limits (used by the e2e tests). */
     RATE_LIMIT_ENABLED: booleanString,
     /**
      * Proxies between the internet and the API (for example 1 on Vercel), so the client IP used

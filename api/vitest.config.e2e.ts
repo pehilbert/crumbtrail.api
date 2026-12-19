@@ -10,7 +10,6 @@ export default defineConfig({
     hookTimeout: 300_000,
     env: {
       OBSERVE_ENABLED: 'false',
-      THROTTLE_ENABLED: 'false',
       RATE_LIMIT_ENABLED: 'false',
       RESET_CODE_SECRET: 'e2e-reset-code-secret-at-least-32-chars',
       RESET_TOKEN_SECRET: 'e2e-reset-token-secret-at-least-32-chars',

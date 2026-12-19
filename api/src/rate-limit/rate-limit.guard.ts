@@ -10,12 +10,13 @@ import { Reflector } from '@nestjs/core';
 import type { Request, Response } from 'express';
 import type { Env } from '../config/env.js';
 import {
+  DEFAULT_RATE_LIMIT,
   RATE_LIMIT_KEY,
   type RateLimitRule,
   RateLimitService,
 } from './rate-limit.service.js';
 
-/** Enforces @RateLimit(...) per client (IP address). Answers 429 with Retry-After. */
+/** Enforces the route's @RateLimit(...), or DEFAULT_RATE_LIMIT, per client (IP address). Answers 429 with Retry-After. */
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   constructor(
@@ -25,13 +26,12 @@ export class RateLimitGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const rule = this.reflector.get<RateLimitRule | undefined>(
-      RATE_LIMIT_KEY,
-      context.getHandler(),
-    );
-    if (!rule || !this.config.get('RATE_LIMIT_ENABLED', { infer: true })) {
-      return true;
-    }
+    if (!this.config.get('RATE_LIMIT_ENABLED', { infer: true })) return true;
+    const rule =
+      this.reflector.get<RateLimitRule | undefined>(
+        RATE_LIMIT_KEY,
+        context.getHandler(),
+      ) ?? DEFAULT_RATE_LIMIT;
 
     const http = context.switchToHttp();
     const client = http.getRequest<Request>().ip ?? 'unknown';

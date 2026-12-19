@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
 import { RateLimitGuard } from './rate-limit.guard.js';
 import {
@@ -13,7 +14,7 @@ import { RateLimitService } from './rate-limit.service.js';
       { name: RateLimitCounter.name, schema: RateLimitCounterSchema },
     ]),
   ],
-  providers: [RateLimitService, RateLimitGuard],
-  exports: [RateLimitService, RateLimitGuard],
+  providers: [RateLimitService, { provide: APP_GUARD, useClass: RateLimitGuard }],
+  exports: [RateLimitService],
 })
 export class RateLimitModule {}

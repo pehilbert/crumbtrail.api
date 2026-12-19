@@ -41,8 +41,7 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
   - A global `AuthGuard` requires a bearer JWT on every route unless the route is marked `@Public()`.
   - Get the caller with `@CurrentUser()`.
   - When a user tries to change something they don't own, return 403.
-  - Put `@Throttle(AUTH_THROTTLE)` on endpoints that accept credentials.
-  - For limits that must hold across serverless instances (the password reset endpoints), use `@RateLimit({ name, limit, windowMs })` from `src/rate-limit/`: counters live in MongoDB, keyed by client IP (set `TRUST_PROXY` behind a proxy). The module using it imports `RateLimitModule`.
+  - Rate limiting is MongoDB-backed so it holds across serverless instances (`@nestjs/throttler` is CommonJS and crashes on Vercel, so don't use it). `RateLimitModule` (imported once in `AppModule`) registers a global guard: every route gets `DEFAULT_RATE_LIMIT` (100/min per IP) from `src/rate-limit/`. Put `@RateLimit(authRateLimit('<name>'))` on endpoints that accept credentials (10/min), or `@RateLimit({ name, limit, windowMs })` for a custom limit. Counters are keyed by client IP (set `TRUST_PROXY` behind a proxy).
   - Sessions live in `src/sessions/` (`SessionsModule`): refresh tokens are random values stored as SHA-256 hashes in `refreshTokens`, rotated on every refresh, and sent only in the httpOnly cookie that `RefreshCookie` sets and clears. Anything that starts or ends sessions (login, registration, logout, deactivation) goes through `SessionsService`.
   - CORS and CSRF are configured in `configureApp` from `CORS_ORIGINS`. `enableCsrfProtection` rejects state-changing requests from untrusted browser origins, so a new frontend origin must be added there.
 - **IDs:** GUID strings stored as Mongo `_id` (default `randomUUID()`), validated with `z.uuid()`.

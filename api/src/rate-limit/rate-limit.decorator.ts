@@ -1,10 +1,9 @@
-import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common';
-import { RateLimitGuard } from './rate-limit.guard.js';
+import { SetMetadata } from '@nestjs/common';
 import { RATE_LIMIT_KEY, type RateLimitRule } from './rate-limit.service.js';
 
 /**
- * Limits a route per client, backed by MongoDB. The importing module must
- * import RateLimitModule.
+ * Sets a stricter limit for a route than DEFAULT_RATE_LIMIT. The global
+ * RateLimitGuard (from RateLimitModule, imported once in AppModule) enforces it.
  */
 export const RateLimit = (rule: RateLimitRule) =>
-  applyDecorators(SetMetadata(RATE_LIMIT_KEY, rule), UseGuards(RateLimitGuard));
+  SetMetadata(RATE_LIMIT_KEY, rule);

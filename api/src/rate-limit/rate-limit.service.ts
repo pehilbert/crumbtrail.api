@@ -14,6 +14,20 @@ export interface RateLimitRule {
   windowMs: number;
 }
 
+/** Applies to every route without its own @RateLimit: 100 per minute per IP. */
+export const DEFAULT_RATE_LIMIT: RateLimitRule = {
+  name: 'default',
+  limit: 100,
+  windowMs: 60_000,
+};
+
+/** Stricter limits for the credential endpoints: 10 per minute per IP, counted per endpoint. */
+export const authRateLimit = (name: string): RateLimitRule => ({
+  name,
+  limit: 10,
+  windowMs: 60_000,
+});
+
 /**
  * Fixed-window rate limiting kept in MongoDB, so it holds across serverless
  * instances (an in-memory counter would not).

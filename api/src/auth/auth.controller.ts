@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import {
   ApiErrors,
   CLEARS_REFRESH_COOKIE,
@@ -26,6 +25,7 @@ import {
 } from '../openapi/openapi.js';
 import { REFRESH_COOKIE, RefreshCookie } from '../sessions/refresh-cookie.js';
 import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
+import { authRateLimit } from '../rate-limit/rate-limit.service.js';
 import {
   type LoginDto,
   loginSchema,
@@ -46,7 +46,6 @@ import {
 import { extractBearerToken } from './auth.guard.js';
 import { PasswordResetService } from './password-reset.service.js';
 import { Public } from './public.decorator.js';
-import { AUTH_THROTTLE } from './throttle.js';
 
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
@@ -58,7 +57,7 @@ export class AuthController {
   ) {}
 
   @Public()
-  @Throttle(AUTH_THROTTLE)
+  @RateLimit(authRateLimit('login'))
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -87,7 +86,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle(AUTH_THROTTLE)
+  @RateLimit(authRateLimit('refresh'))
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiCookieAuth(REFRESH_COOKIE_AUTH)

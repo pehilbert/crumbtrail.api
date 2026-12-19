@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MailModule } from '../mail/mail.module.js';
-import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { SecurityModule } from '../security/security.module.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
 import { UsersModule } from '../users/users.module.js';
@@ -24,7 +23,6 @@ import { PasswordResetService } from './password-reset.service.js';
     SecurityModule,
     SessionsModule,
     MailModule,
-    RateLimitModule,
   ],
   controllers: [AuthController],
   providers: [
