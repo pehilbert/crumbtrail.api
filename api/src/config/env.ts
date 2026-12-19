@@ -5,6 +5,11 @@ const booleanString = z
   .default('true')
   .transform((value) => value === 'true');
 
+const falseByDefaultBoolean = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
 const DURATION_UNITS = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 };
 
 /** "3600" (seconds), "15m", "12h", "30d" or "2w", read as a number of seconds. */
@@ -68,8 +73,49 @@ export const envSchema = z
     CORS_ORIGINS: originList,
     /** Set to "false" to turn off rate limiting (used by the e2e tests). */
     THROTTLE_ENABLED: booleanString,
+    /** Set to "false" to turn off the database-backed limits on password reset (used by the e2e tests). */
+    RATE_LIMIT_ENABLED: booleanString,
+    /**
+     * Proxies between the internet and the API (for example 1 on Vercel), so the client IP used
+     * for rate limiting is the real one. Leave at 0 when clients connect directly.
+     */
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+    /** Keys the HMAC of password reset codes. Must stay out of the database. */
+    RESET_CODE_SECRET: z
+      .string()
+      .min(32, 'RESET_CODE_SECRET must be at least 32 characters long'),
+    /** Signs password reset tokens. Must differ from JWT_SECRET so access tokens cannot reset passwords. */
+    RESET_TOKEN_SECRET: z
+      .string()
+      .min(32, 'RESET_TOKEN_SECRET must be at least 32 characters long'),
+    /** "json" builds and logs emails without sending them (local development only). */
+    MAIL_TRANSPORT: z.enum(['smtp', 'json']).default('json'),
+    MAIL_FROM: z.string().min(1).default('Crumbtrail <no-reply@localhost>'),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().optional(),
+    /** "true" for implicit TLS (port 465), "false" for STARTTLS (port 587). */
+    SMTP_SECURE: falseByDefaultBoolean,
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
     /** Serves Swagger UI at /api/docs and the OpenAPI JSON at /api/docs-json. Turn off in production. */
     SWAGGER_ENABLED: booleanString,
+  })
+  .superRefine((env, ctx) => {
+    if (env.MAIL_TRANSPORT !== 'smtp') return;
+    for (const name of [
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASS',
+    ] as const) {
+      if (env[name] === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [name],
+          message: `${name} is required when MAIL_TRANSPORT is "smtp"`,
+        });
+      }
+    }
   })
   .refine(
     (env) =>
