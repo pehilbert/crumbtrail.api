@@ -42,6 +42,7 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
   - Get the caller with `@CurrentUser()`.
   - When a user tries to change something they don't own, return 403.
   - Put `@Throttle(AUTH_THROTTLE)` on endpoints that accept credentials.
+  - For limits that must hold across serverless instances (the password reset endpoints), use `@RateLimit({ name, limit, windowMs })` from `src/rate-limit/`: counters live in MongoDB, keyed by client IP (set `TRUST_PROXY` behind a proxy). The module using it imports `RateLimitModule`.
   - Sessions live in `src/sessions/` (`SessionsModule`): refresh tokens are random values stored as SHA-256 hashes in `refreshTokens`, rotated on every refresh, and sent only in the httpOnly cookie that `RefreshCookie` sets and clears. Anything that starts or ends sessions (login, registration, logout, deactivation) goes through `SessionsService`.
   - CORS and CSRF are configured in `configureApp` from `CORS_ORIGINS`. `enableCsrfProtection` rejects state-changing requests from untrusted browser origins, so a new frontend origin must be added there.
 - **IDs:** GUID strings stored as Mongo `_id` (default `randomUUID()`), validated with `z.uuid()`.
@@ -69,7 +70,7 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
 Update this section as work lands.
 
 - **Current phase:** Phase 0 (MVP).
-- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`).
+- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`). Password reset and the mail service (`feat/password-reset`, see `docs/endpoints/password_reset.txt` and `docs/services/mail.txt`), with a MongoDB-backed `@RateLimit` in `src/rate-limit/`.
 - **Not done yet:** nothing outstanding for Phase 0 on the API side.
 - **Resolved design questions:** journals have no author field (always the recipe author); time estimates are whole minutes (`timeEstimateMinutes`).
 - **Deferred:** pagination on `GET /recipes/me` and journal lists; un-archiving recipes; refresh tokens for native mobile clients (GitHub issue #4; needed for the Capacitor/Ionic port, not before); e2e coverage of the 429 rate limits (the e2e config turns throttling off).
