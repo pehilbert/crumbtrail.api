@@ -50,6 +50,30 @@ export class UsersService implements OnModuleInit {
       .lean<User>();
   }
 
+  /** Finds an active user by email (any case). */
+  findActiveByEmail(email: string): Promise<User | null> {
+    return this.userModel
+      .findOne({ email: email.toLowerCase(), active: true })
+      .lean<User>();
+  }
+
+  /** Finds an active user including the password hash. */
+  findActiveWithPassword(id: string): Promise<User | null> {
+    return this.userModel
+      .findOne({ _id: id, active: true })
+      .select('+passwordHash')
+      .lean<User>();
+  }
+
+  /** Replaces an active user's password hash. Returns false if no active user has that ID. */
+  async setPasswordHash(id: string, passwordHash: string): Promise<boolean> {
+    const result = await this.userModel.updateOne(
+      { _id: id, active: true },
+      { $set: { passwordHash } },
+    );
+    return result.matchedCount === 1;
+  }
+
   /** Applies a partial update. Returns null if no active user has that ID. */
   async update(id: string, dto: UpdateUserDto): Promise<User | null> {
     try {

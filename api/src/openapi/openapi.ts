@@ -20,6 +20,9 @@ export const PUBLIC_EXTENSION = 'x-public';
 
 const BEARER = 'bearer';
 
+/** Security scheme for the password reset token; use with `@ApiBearerAuth(RESET_TOKEN_AUTH)`. */
+export const RESET_TOKEN_AUTH = 'resetToken';
+
 /** Security scheme for the refresh cookie; use with `@ApiCookieAuth(REFRESH_COOKIE_AUTH)`. */
 export const REFRESH_COOKIE_AUTH = 'refreshCookie';
 
@@ -100,6 +103,16 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .addBearerAuth(
       { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
       BEARER,
+    )
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description:
+          'Password reset token from POST /api/v1/auth/present-code. Access tokens are not accepted.',
+      },
+      RESET_TOKEN_AUTH,
     )
     .addCookieAuth(
       REFRESH_COOKIE,
