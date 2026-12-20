@@ -45,7 +45,10 @@ describe('OpenAPI document (e2e)', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/api/v1/auth/login',
       '/api/v1/auth/logout',
+      '/api/v1/auth/present-code',
       '/api/v1/auth/refresh',
+      '/api/v1/auth/request-code',
+      '/api/v1/auth/reset-password',
       '/api/v1/journals/{id}',
       '/api/v1/recipes',
       '/api/v1/recipes/me',
@@ -92,6 +95,23 @@ describe('OpenAPI document (e2e)', () => {
         document.paths[path].post.responses[status].headers,
       ).toHaveProperty('Set-Cookie');
     }
+  });
+
+  it('documents the reset token as the only credential of reset-password', () => {
+    expect(document.components.securitySchemes.resetToken).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
+    expect(document.paths['/api/v1/auth/reset-password'].post.security).toEqual(
+      [{ resetToken: [] }],
+    );
+    for (const path of ['request-code', 'present-code']) {
+      expect(document.paths[`/api/v1/auth/${path}`].post.security).toEqual([]);
+    }
+    expect(
+      document.paths['/api/v1/auth/reset-password'].post.responses['204']
+        .headers,
+    ).toHaveProperty('Set-Cookie');
   });
 
   it('derives request bodies and path params from the Zod schemas', () => {

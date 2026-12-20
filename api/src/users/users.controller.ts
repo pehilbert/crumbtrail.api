@@ -21,6 +21,8 @@ import {
 import { type AccessToken, accessTokenSchema } from '../auth/auth.views.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public } from '../auth/public.decorator.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
+import { authRateLimit } from '../rate-limit/rate-limit.service.js';
 import {
   ApiErrors,
   CLEARS_REFRESH_COOKIE,
@@ -60,6 +62,7 @@ export class UsersController {
   ) {}
 
   @Public()
+  @RateLimit(authRateLimit('register'))
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({

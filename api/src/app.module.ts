@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { createObserveModule } from '@nestjs/observe';
 import { AuthModule } from './auth/auth.module.js';
 import { type Env, validateEnv } from './config/env.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RecipesModule } from './recipes/recipes.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -27,9 +28,10 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         uri: config.get('MONGODB_URI', { infer: true }),
       }),
     }),
+    RateLimitModule,
     UsersModule,
     AuthModule,
     RecipesModule,
-  ]
+  ],
 })
 export class AppModule {}
