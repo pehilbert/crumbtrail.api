@@ -74,6 +74,8 @@ describe('Password reset (e2e)', () => {
         sendPasswordResetCode: async (email: string, code: string) => {
           sent.push({ email, code });
         },
+        // Registration also sends a verification link, which these tests ignore.
+        sendVerificationLink: async () => {},
       })
       .compile();
     app = configureApp(moduleRef.createNestApplication()) as typeof app;

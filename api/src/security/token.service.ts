@@ -14,8 +14,18 @@ interface ResetTokenClaims {
   purpose: typeof RESET_PURPOSE;
 }
 
+interface EmailTokenClaims {
+  sub: string;
+  /** The address the link was sent to. */
+  email: string;
+  purpose: typeof EMAIL_PURPOSE;
+}
+
 const RESET_PURPOSE = 'password_reset';
 export const RESET_TOKEN_SECONDS = 5 * 60;
+
+const EMAIL_PURPOSE = 'verify_email';
+export const EMAIL_TOKEN_HOURS = 24;
 
 @Injectable()
 export class TokenService {
@@ -74,6 +84,50 @@ export class TokenService {
         return null;
       }
       return { userId: claims.sub, recordId: claims.jti };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Issues an email verification token for one address. It is signed with
+   * EMAIL_VERIFICATION_TOKEN_SECRET, so no other endpoint accepts it.
+   */
+  issueEmailToken(userId: string, email: string): Promise<string> {
+    const claims: EmailTokenClaims = {
+      sub: userId,
+      email,
+      purpose: EMAIL_PURPOSE,
+    };
+    return this.jwt.signAsync(claims, {
+      secret: this.config.get('EMAIL_VERIFICATION_TOKEN_SECRET', {
+        infer: true,
+      }),
+      expiresIn: EMAIL_TOKEN_HOURS * 60 * 60,
+    });
+  }
+
+  /** Returns the user ID and email from a valid email verification token, or null. */
+  async verifyEmailToken(
+    token: string,
+  ): Promise<{ userId: string; email: string } | null> {
+    try {
+      const claims = await this.jwt.verifyAsync<Partial<EmailTokenClaims>>(
+        token,
+        {
+          secret: this.config.get('EMAIL_VERIFICATION_TOKEN_SECRET', {
+            infer: true,
+          }),
+        },
+      );
+      if (
+        claims.purpose !== EMAIL_PURPOSE ||
+        typeof claims.sub !== 'string' ||
+        typeof claims.email !== 'string'
+      ) {
+        return null;
+      }
+      return { userId: claims.sub, email: claims.email };
     } catch {
       return null;
     }

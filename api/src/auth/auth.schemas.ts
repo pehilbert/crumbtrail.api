@@ -17,6 +17,13 @@ export const requestCodeSchema = z
   .meta({ id: 'RequestCodeRequest' });
 export type RequestCodeDto = z.infer<typeof requestCodeSchema>;
 
+export const requestEmailVerificationSchema = z
+  .strictObject({ email })
+  .meta({ id: 'RequestEmailVerificationRequest' });
+export type RequestEmailVerificationDto = z.infer<
+  typeof requestEmailVerificationSchema
+>;
+
 export const presentCodeSchema = z
   .strictObject({
     email,

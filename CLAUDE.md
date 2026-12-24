@@ -69,7 +69,7 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
 Update this section as work lands.
 
 - **Current phase:** Phase 0 (MVP).
-- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`). Password reset and the mail service (`feat/password-reset`, see `docs/endpoints/password_reset.txt` and `docs/services/mail.txt`), with a MongoDB-backed `@RateLimit` in `src/rate-limit/`.
+- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`). Password reset and the mail service (`feat/password-reset`, see `docs/endpoints/password_reset.txt` and `docs/services/mail.txt`), with a MongoDB-backed `@RateLimit` in `src/rate-limit/`. Email verification (`feat/email-verification`, see `docs/endpoints/email_verification.txt`); the `emailVerified` flag is recorded but restricts nothing yet.
 - **Not done yet:** nothing outstanding for Phase 0 on the API side.
 - **Resolved design questions:** journals have no author field (always the recipe author); time estimates are whole minutes (`timeEstimateMinutes`).
 - **Deferred:** pagination on `GET /recipes/me` and journal lists; un-archiving recipes; refresh tokens for native mobile clients (GitHub issue #4; needed for the Capacitor/Ionic port, not before);

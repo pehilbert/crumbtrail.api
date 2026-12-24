@@ -35,6 +35,26 @@ describe('MailService', () => {
     expect(message.html).toContain('15 minutes');
   });
 
+  it('builds the verification email with the link in both bodies', async () => {
+    const transporter = createTransport({ jsonTransport: true });
+    const sendMail = vi.spyOn(transporter, 'sendMail');
+    const service = new MailService(transporter, configFor('json'));
+    const link = 'https://app.example.com/verify#token=a.b.c';
+
+    await service.sendVerificationLink('johnny@example.com', link);
+
+    const [message] = sendMail.mock.calls[0];
+    expect(message).toMatchObject({
+      to: 'johnny@example.com',
+      subject: 'Verify your Crumbtrail email address',
+    });
+    expect(message.text).toContain(link);
+    expect(message.text).toContain('24 hours');
+    expect(message.text).toContain('ignore this email');
+    expect(message.html).toContain(`href="${link}"`);
+    expect(message.html).toContain('24 hours');
+  });
+
   it('resolves, without logging the code or address, when the transport fails', async () => {
     const transporter = createTransport({ jsonTransport: true });
     vi.spyOn(transporter, 'sendMail').mockRejectedValue(

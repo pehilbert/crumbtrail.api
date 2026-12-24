@@ -25,6 +25,10 @@ export class User {
   @Prop({ type: String, required: true, trim: true, lowercase: true })
   email: string;
 
+  /** Whether the current `email` is verified. Missing (so false) on users created before it existed. */
+  @Prop({ type: Boolean, default: false })
+  emailVerified?: boolean;
+
   @Prop({ type: String, required: true, trim: true })
   firstName: string;
 

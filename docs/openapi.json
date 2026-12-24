@@ -3,7 +3,7 @@
   "paths": {
     "/api/v1/users": {
       "post": {
-        "description": "Username and email must be unique (case-insensitive). Returns an access token and sets the refresh cookie, so the new user is logged in. Rate limited.",
+        "description": "Username and email must be unique (case-insensitive). Returns an access token and sets the refresh cookie, so the new user is logged in. Also emails them a verification link. Rate limited.",
         "operationId": "Users_register",
         "parameters": [],
         "requestBody": {
@@ -603,6 +603,94 @@
           }
         ],
         "summary": "Set a new password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/request-email-verification": {
+      "post": {
+        "description": "If the email belongs to an active, unverified account, emails it a link that lasts 24 hours. The response is the same whether or not an email was sent. At most one email per 30 seconds and 10 per day go to each user; registration sends the first. Limited to 10 requests per minute per client.",
+        "operationId": "Auth_requestEmailVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestEmailVerificationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted, whether or not an email was sent"
+          },
+          "400": {
+            "description": "Invalid request (bad ID or body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (10 per minute per client); see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a new email verification link",
+        "tags": [
+          "auth"
+        ],
+        "security": []
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "description": "Send the token from the verification link as \"Authorization: Bearer <token>\" (an access token is rejected). Succeeds if the email is already verified. Limited to 10 requests per minute per client.",
+        "operationId": "Auth_verifyEmail",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Email verified"
+          },
+          "401": {
+            "description": "Missing, invalid or expired token, or the user no longer has that email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (10 per minute per client); see the Retry-After header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "emailVerificationToken": []
+          }
+        ],
+        "summary": "Verify an email address",
         "tags": [
           "auth"
         ]
@@ -1268,6 +1356,12 @@
         "type": "http",
         "description": "Password reset token from POST /api/v1/auth/present-code. Access tokens are not accepted."
       },
+      "emailVerificationToken": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Token from the emailed verification link (\"#token=...\"). Access tokens are not accepted."
+      },
       "refreshCookie": {
         "type": "apiKey",
         "in": "cookie",
@@ -1397,6 +1491,9 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
+          "emailVerified": {
+            "type": "boolean"
+          },
           "email": {
             "type": "string",
             "format": "email",
@@ -1410,6 +1507,7 @@
           "lastName",
           "pronouns",
           "joinDate",
+          "emailVerified",
           "email"
         ],
         "additionalProperties": false
@@ -1439,6 +1537,9 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "emailVerified": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1447,7 +1548,8 @@
           "firstName",
           "lastName",
           "pronouns",
-          "joinDate"
+          "joinDate",
+          "emailVerified"
         ],
         "additionalProperties": false
       },
@@ -1580,6 +1682,18 @@
         },
         "required": [
           "password"
+        ],
+        "additionalProperties": false
+      },
+      "RequestEmailVerificationRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
         ],
         "additionalProperties": false
       },
