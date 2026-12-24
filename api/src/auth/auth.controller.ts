@@ -19,6 +19,7 @@ import {
 import {
   ApiErrors,
   CLEARS_REFRESH_COOKIE,
+  EMAIL_TOKEN_AUTH,
   REFRESH_COOKIE_AUTH,
   RESET_TOKEN_AUTH,
   SETS_REFRESH_COOKIE,
@@ -26,6 +27,7 @@ import {
 import { REFRESH_COOKIE, RefreshCookie } from '../sessions/refresh-cookie.js';
 import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { authRateLimit } from '../rate-limit/rate-limit.service.js';
+import { EmailVerificationService } from '../users/email-verification.service.js';
 import {
   type LoginDto,
   loginSchema,
@@ -33,6 +35,8 @@ import {
   presentCodeSchema,
   type RequestCodeDto,
   requestCodeSchema,
+  type RequestEmailVerificationDto,
+  requestEmailVerificationSchema,
   type ResetPasswordDto,
   resetPasswordSchema,
 } from './auth.schemas.js';
@@ -53,6 +57,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly passwordReset: PasswordResetService,
+    private readonly emailVerification: EmailVerificationService,
     private readonly refreshCookie: RefreshCookie,
   ) {}
 
@@ -228,6 +233,56 @@ export class AuthController {
       dto,
     );
     this.refreshCookie.clear(response);
+  }
+
+  @Public()
+  @RateLimit(authRateLimit('request-email-verification'))
+  @Post('request-email-verification')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Send a new email verification link',
+    description:
+      'If the email belongs to an active, unverified account, emails it a link that lasts 24 hours. The response is ' +
+      'the same whether or not an email was sent. At most one email per 30 seconds and 10 per day go to each user; ' +
+      'registration sends the first. Limited to 10 requests per minute per client.',
+  })
+  @ApiNoContentResponse({
+    description: 'Accepted, whether or not an email was sent',
+  })
+  @ApiErrors(400, {
+    429: 'Too many requests (10 per minute per client); see the Retry-After header',
+  })
+  async requestEmailVerification(
+    @Body({ schema: requestEmailVerificationSchema })
+    dto: RequestEmailVerificationDto,
+  ): Promise<void> {
+    await this.emailVerification.requestLink(dto.email);
+  }
+
+  @Public()
+  @RateLimit(authRateLimit('verify-email'))
+  @Post('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth(EMAIL_TOKEN_AUTH)
+  @ApiOperation({
+    summary: 'Verify an email address',
+    description:
+      'Send the token from the verification link as "Authorization: Bearer <token>" (an access token is rejected). ' +
+      'Succeeds if the email is already verified. Limited to 10 requests per minute per client.',
+  })
+  @ApiNoContentResponse({ description: 'Email verified' })
+  @ApiErrors(
+    {
+      401: 'Missing, invalid or expired token, or the user no longer has that email',
+    },
+    {
+      429: 'Too many requests (10 per minute per client); see the Retry-After header',
+    },
+  )
+  async verifyEmail(
+    @Headers('authorization') authorization: string | undefined,
+  ): Promise<void> {
+    await this.emailVerification.verify(extractBearerToken(authorization));
   }
 
   private respond(response: unknown, signedIn: SignedIn): AccessToken {

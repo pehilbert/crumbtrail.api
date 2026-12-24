@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { MailModule } from '../mail/mail.module.js';
+import { RateLimitModule } from '../rate-limit/rate-limit.module.js';
 import { SecurityModule } from '../security/security.module.js';
 import { SessionsModule } from '../sessions/sessions.module.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { User, UserSchema } from './user.schema.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
@@ -11,9 +14,11 @@ import { UsersService } from './users.service.js';
     MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
     SecurityModule,
     SessionsModule,
+    MailModule,
+    RateLimitModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService],
-  exports: [UsersService],
+  providers: [UsersService, EmailVerificationService],
+  exports: [UsersService, EmailVerificationService],
 })
 export class UsersModule {}

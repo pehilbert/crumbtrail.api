@@ -3,6 +3,7 @@ ID: Guid (string, stored as Mongo _id)
 Username: string (unique, case-insensitive)
 Password (stored hashed): string
 Email: string (unique, stored lowercase)
+EmailVerified: bool (default false; see endpoints/email_verification.txt)
 FirstName: string
 LastName: string
 Pronouns: string (optional)
@@ -14,6 +15,9 @@ Deferred to Phase 1:
 Avatar: profile picture (planned as a URL to a stored file, uploaded through its own endpoint)
 
 Notes:
+- EmailVerified applies to the current Email. Changing the email (later functionality) must set it
+  back to false in the same update.
+- Users created before EmailVerified existed have no value stored; treat that as false.
 - Deactivated (Active = false) users keep their username and email reserved.
 - Deactivated users cannot log in, existing tokens stop working (access tokens are rejected and
   refresh tokens are deleted, see refresh_token.txt), and their profile returns 404.

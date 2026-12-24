@@ -86,6 +86,23 @@ export const envSchema = z
     RESET_TOKEN_SECRET: z
       .string()
       .min(32, 'RESET_TOKEN_SECRET must be at least 32 characters long'),
+    /** Full URL of the frontend page that verification links open; the token is added as "#token=...". */
+    EMAIL_VERIFICATION_URL: z
+      .url({
+        protocol: /^https?$/,
+        error:
+          'EMAIL_VERIFICATION_URL must be a full URL like "https://app.example.com/verify"',
+      })
+      .refine((url) => !url.includes('#'), {
+        error: 'EMAIL_VERIFICATION_URL must not contain a "#" fragment',
+      }),
+    /** Signs email verification tokens. Must differ from the other secrets. */
+    EMAIL_VERIFICATION_TOKEN_SECRET: z
+      .string()
+      .min(
+        32,
+        'EMAIL_VERIFICATION_TOKEN_SECRET must be at least 32 characters long',
+      ),
     /** "json" builds and logs emails without sending them (local development only). */
     MAIL_TRANSPORT: z.enum(['smtp', 'json']).default('json'),
     MAIL_FROM: z.string().min(1).default('Crumbtrail <no-reply@localhost>'),

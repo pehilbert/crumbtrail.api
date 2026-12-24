@@ -1,0 +1,87 @@
+Email verification (Phase 1)
+
+How it works
+1. Registration (POST /api/v1/users) emails the new user a verification link. They can ask for
+   another with POST /api/v1/auth/request-email-verification.
+2. The link opens a page in the app, which sends the token from the link to
+   POST /api/v1/auth/verify-email. That sets the user's EmailVerified flag (see model/user.txt).
+Neither endpoint needs the user to be signed in, so the link works on any device.
+
+The flag is part of the public profile, so the app can show who is verified. It only means the user
+controls that email address, not that their identity was checked. The address itself stays private.
+For now unverified users are not restricted in any way.
+
+Verification link: {EMAIL_VERIFICATION_URL}#token={JWT}
+- EMAIL_VERIFICATION_URL is the full URL of the app's verification page, for example
+  https://app.example.com/verify. The API knows nothing else about the app's routes. It is never
+  taken from a request, because that would let anyone send our users links to their own site.
+  It is separate from CORS_ORIGINS, which is a list and holds origins only.
+- The token is in the fragment (after "#"), which browsers do not send to servers, so it stays out
+  of access logs and Referer headers. The page should remove it from the address bar once read.
+- The link never points at the API: email scanners open links automatically, so a GET must not
+  verify anything.
+
+Verification token: a JWT scoped only to email verification.
+- Claims:
+  - sub: the user ID
+  - email: the address the link was sent to. The token only works while it is still the user's
+    address, so a link sent to an old address cannot verify a new one.
+  - purpose: "verify_email"
+  - exp: 24 hours after it is issued
+- Signed with EMAIL_VERIFICATION_TOKEN_SECRET, not the access token or reset token secret, so it is
+  rejected on every other endpoint. The purpose claim is checked as well.
+- Not single use, and nothing is stored for it: using it again only sets a flag that is already
+  true. Requesting a new link does not cancel older ones.
+
+Environment variables (add to src/config/env.ts and .env.example), both required:
+- EMAIL_VERIFICATION_URL: a full URL with no fragment
+- EMAIL_VERIFICATION_TOKEN_SECRET: at least 32 characters, different from the other secrets
+
+Accounts: lookups only match active users. A deactivated account is treated the same as an email
+with no account.
+
+Both endpoints return 500 on any database failure. That case is not listed below.
+Errors use Nest's standard shape (see users.txt).
+
+Rate limits (src/rate-limit/, see password_reset.txt)
+- Per client: 10 per minute on each endpoint. Over the limit: 429 with a Retry-After header.
+- Per user, on sending: 1 email per 30 seconds and 10 per 24 hours, counted with RateLimitService
+  keyed by user ID. The email sent at registration counts. This protects the recipient's inbox and
+  the mail provider's daily quota. Over the limit the email is not sent, but the response is still
+  204, because a 429 here would reveal that the account exists.
+RATE_LIMIT_ENABLED=false turns both off.
+
+
+POST /api/v1/auth/request-email-verification
+Send a new verification link. Public (no auth token). Rate limited.
+
+If the email belongs to an active user who is not verified yet and is within the per-user limits,
+email them a link (through MailService, see services/mail.txt). Otherwise do nothing. Either way
+the response is identical, so this endpoint cannot be used to discover which emails have accounts.
+Respond without waiting for the email to send, so response times do not reveal it either.
+
+Request body:
+{
+    "email": "johnnyboy@gmail.com"
+}
+
+Successful response: 204 (no body), whether or not an email was sent
+Invalid request body: 400
+Too many requests from this client: 429
+
+
+POST /api/v1/auth/verify-email
+Mark the user's email as verified. Rate limited.
+The verification token is sent as "Authorization: Bearer <token>". A normal access token is
+rejected. No request body.
+
+Steps, in order:
+1. Verify the token: signature (EMAIL_VERIFICATION_TOKEN_SECRET), expiry and purpose. Otherwise 401.
+2. In one atomic update, find the user matching { _id: sub, email: email, active: true } and set
+   emailVerified to true. If no user matches (deactivated, or the address has changed): 401.
+If the user is already verified the request succeeds and changes nothing, so opening the link twice
+is not an error.
+
+Successful response: 204 (no body)
+Missing, invalid or expired token, or token for an address the user no longer has: 401
+Too many requests: 429

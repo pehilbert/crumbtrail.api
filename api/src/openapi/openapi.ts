@@ -23,6 +23,9 @@ const BEARER = 'bearer';
 /** Security scheme for the password reset token; use with `@ApiBearerAuth(RESET_TOKEN_AUTH)`. */
 export const RESET_TOKEN_AUTH = 'resetToken';
 
+/** Security scheme for the token in verification links; use with `@ApiBearerAuth(EMAIL_TOKEN_AUTH)`. */
+export const EMAIL_TOKEN_AUTH = 'emailVerificationToken';
+
 /** Security scheme for the refresh cookie; use with `@ApiCookieAuth(REFRESH_COOKIE_AUTH)`. */
 export const REFRESH_COOKIE_AUTH = 'refreshCookie';
 
@@ -113,6 +116,16 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
           'Password reset token from POST /api/v1/auth/present-code. Access tokens are not accepted.',
       },
       RESET_TOKEN_AUTH,
+    )
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description:
+          'Token from the emailed verification link ("#token=..."). Access tokens are not accepted.',
+      },
+      EMAIL_TOKEN_AUTH,
     )
     .addCookieAuth(
       REFRESH_COOKIE,

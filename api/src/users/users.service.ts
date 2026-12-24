@@ -74,6 +74,18 @@ export class UsersService implements OnModuleInit {
     return result.matchedCount === 1;
   }
 
+  /**
+   * Marks an active user's email as verified. Returns false if no active user
+   * has that ID with that email (for example because they changed it).
+   */
+  async markEmailVerified(id: string, email: string): Promise<boolean> {
+    const result = await this.userModel.updateOne(
+      { _id: id, email, active: true },
+      { $set: { emailVerified: true } },
+    );
+    return result.matchedCount === 1;
+  }
+
   /** Applies a partial update. Returns null if no active user has that ID. */
   async update(id: string, dto: UpdateUserDto): Promise<User | null> {
     try {
