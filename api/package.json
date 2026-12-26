@@ -1,8 +1,8 @@
 {
-  "name": "api",
-  "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "name": "crumbtrail-api",
+  "version": "0.0.2",
+  "description": "Backend REST API for Crumbtrail, the recipe sharing app.",
+  "author": "Peter Hilbert",
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
