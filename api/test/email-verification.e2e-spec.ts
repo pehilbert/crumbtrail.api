@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -113,10 +113,24 @@ describe('Email verification (e2e)', () => {
       expect(claims.exp - claims.iat).toBe(24 * 60 * 60);
     });
 
-    it('succeeds even if the email cannot be sent', async () => {
-      mailFails = true;
-      const { accessToken } = await register();
-      await me(accessToken).expect(200);
+    it('succeeds even if the email cannot be sent, and logs it without the address', async () => {
+      // The failure is expected here, so keep it out of the test output.
+      const logged = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        mailFails = true;
+        const { accessToken } = await register();
+        await me(accessToken).expect(200);
+
+        await vi.waitFor(() => expect(logged).toHaveBeenCalledOnce());
+        const line = String(logged.mock.calls[0][0]);
+        expect(line).toContain('Could not send a verification link');
+        expect(line).not.toContain(newUser.email);
+        expect(line).not.toContain('#token=');
+      } finally {
+        logged.mockRestore();
+      }
     });
   });
 
