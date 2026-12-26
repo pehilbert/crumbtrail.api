@@ -21,6 +21,8 @@ import {
 import { type AccessToken, accessTokenSchema } from '../auth/auth.views.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public } from '../auth/public.decorator.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
+import { authRateLimit } from '../rate-limit/rate-limit.service.js';
 import {
   ApiErrors,
   CLEARS_REFRESH_COOKIE,
@@ -29,6 +31,7 @@ import {
 import { TokenService } from '../security/token.service.js';
 import { RefreshCookie } from '../sessions/refresh-cookie.js';
 import { SessionsService } from '../sessions/sessions.service.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import type { User } from './user.schema.js';
 import {
   type DeactivatedUser,
@@ -57,16 +60,18 @@ export class UsersController {
     private readonly tokens: TokenService,
     private readonly sessions: SessionsService,
     private readonly refreshCookie: RefreshCookie,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   @Public()
+  @RateLimit(authRateLimit('register'))
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Register a user',
     description:
       'Username and email must be unique (case-insensitive). Returns an access token and sets the refresh cookie, ' +
-      'so the new user is logged in. Rate limited.',
+      'so the new user is logged in. Also emails them a verification link. Rate limited.',
   })
   @ApiCreatedResponse({
     description: 'Registered and logged in',
@@ -79,6 +84,7 @@ export class UsersController {
     @Res({ passthrough: true }) response: unknown,
   ): Promise<AccessToken> {
     const user = await this.users.create(dto);
+    this.emailVerification.sendLinkInBackground(user);
     this.refreshCookie.set(response, await this.sessions.start(user._id));
     return { id: user._id, accessToken: await this.tokens.issue(user._id) };
   }

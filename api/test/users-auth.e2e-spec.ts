@@ -170,6 +170,7 @@ describe('Users & auth (e2e)', () => {
         id,
         username: 'johnny123',
         email: 'johnnyboy@example.com',
+        emailVerified: false,
         firstName: 'John',
         lastName: 'Smith',
         pronouns: 'he/him',
@@ -189,6 +190,7 @@ describe('Users & auth (e2e)', () => {
         lastName: 'Smith',
         pronouns: 'he/him',
         joinDate: expect.any(String),
+        emailVerified: false,
       });
       expect(new Date(res.body.joinDate).getTime()).not.toBeNaN();
     });

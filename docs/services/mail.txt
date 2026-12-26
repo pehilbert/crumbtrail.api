@@ -1,0 +1,78 @@
+Mail service (Phase 1)
+Sends the app's emails. Used by password reset (see endpoints/password_reset.txt) and email
+verification (see endpoints/email_verification.txt).
+
+Module
+src/mail/ holds MailModule, which exports MailService. Features call MailService with what to send;
+they never build messages or touch the transport themselves.
+
+MailService methods
+- sendPasswordResetCode(email: string, code: string): Promise<void>
+  Sends the 6-digit password reset code to the given address.
+- sendVerificationLink(email: string, link: string): Promise<void>
+  Sends the email verification link to the given address. The caller builds the link.
+Each method builds its own subject and body; callers pass only the values that go in them.
+
+Failure handling: the send methods never reject. A failed send is logged (without the code, the
+link or the recipient's address) and the promise resolves anyway. Callers that respond before the email is
+sent therefore cannot crash the request or leak anything through an error.
+
+Sending in the background
+request-code, request-email-verification and registration must respond without waiting for the
+email. The caller does not await the send; it passes the promise to waitUntil from @vercel/functions, which keeps the
+Vercel function running until the send finishes. Outside Vercel (local development) the promise
+simply finishes in the background.
+
+Transport
+Nodemailer, chosen by MAIL_TRANSPORT. The transporter is created once when the module starts and
+reused for every send.
+- smtp: sends through the SMTP server in the SMTP_* variables. Used in production and preview.
+- json: Nodemailer's jsonTransport, which builds the message without sending it. The service logs
+  the recipient, subject and text body, so the code or link can be read from the console. For local
+  development only.
+
+Current provider: a Gmail account with an App Password (requires 2-Step Verification on the
+account). Gmail allows 500 recipients a day and sends from the gmail.com address. Moving to a
+provider on our own domain (for example Resend's SMTP relay) should only need new SMTP_* and
+MAIL_FROM values, not code changes. Changing the Gmail account's password revokes its App
+Passwords, which stops sending until SMTP_PASS is updated.
+
+Environment variables (add to src/config/env.ts and .env.example)
+- MAIL_TRANSPORT: "smtp" or "json" (default "json")
+- MAIL_FROM: the From header, for example "Crumbtrail <crumbtrail.app@gmail.com>"
+- SMTP_HOST: for example smtp.gmail.com
+- SMTP_PORT: for example 587
+- SMTP_SECURE: "true" for implicit TLS (port 465), "false" for STARTTLS (port 587); default false
+- SMTP_USER: the account to sign in with
+- SMTP_PASS: its App Password
+SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS are required when MAIL_TRANSPORT is "smtp"; env
+validation fails at startup if any are missing.
+
+Password reset email
+Subject: "Your Crumbtrail password reset code"
+Body, as plain text plus a simple HTML version with the same content:
+- the 6-digit code, displayed prominently
+- that it expires in 15 minutes
+- that anyone who did not ask to reset their password can ignore the email, and their password
+  will not change
+No links: the user types the code into the app.
+
+Email verification email
+Subject: "Verify your Crumbtrail email address"
+Body, as plain text plus a simple HTML version with the same content:
+- the verification link (in the HTML version, also shown as text so it can be copied)
+- that it expires in 24 hours
+- that anyone who did not create a Crumbtrail account can ignore the email
+
+Privacy
+- Never log a code, a verification link or SMTP_PASS. In smtp mode, never log full email addresses either.
+- The json transport's logging of the body (code or link included) is acceptable only because it is
+  limited to local development.
+
+Testing
+- Unit tests: run MailService with the json transport and check the built message (recipient,
+  subject, code or link in both text and HTML bodies), and that a failing transport resolves instead of
+  rejecting.
+- e2e tests: override MailService with a fake (Test.createTestingModule(...).overrideProvider)
+  that records each call, so tests can read the code that request-code sent and use it with
+  present-code, and likewise the link for verify-email. No email is built or sent.

@@ -10,6 +10,7 @@ export const publicProfileSchema = z
     lastName: z.string(),
     pronouns: z.string().nullable(),
     joinDate: z.iso.datetime(),
+    emailVerified: z.boolean(),
   })
   .meta({ id: 'PublicProfile' });
 export type PublicProfile = z.infer<typeof publicProfileSchema>;
@@ -34,6 +35,7 @@ export function toPublicProfile(user: User): PublicProfile {
     lastName: user.lastName,
     pronouns: user.pronouns ?? null,
     joinDate: user.joinDate.toISOString(),
+    emailVerified: user.emailVerified ?? false,
   };
 }
 

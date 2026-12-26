@@ -5,7 +5,8 @@ All user profile responses share this shape (public profile):
     "firstName": "John",
     "lastName": "Smith",
     "pronouns": "he/him" or null,
-    "joinDate": "2026-11-14T12:00:00.000Z"
+    "joinDate": "2026-11-14T12:00:00.000Z",
+    "emailVerified": true or false (see email_verification.txt)
 }
 The private profile (only ever returned to the user themselves) adds "email".
 Errors use Nest's standard shape: { "statusCode": 400, "message": [...], "error": "Bad Request" }
@@ -35,6 +36,9 @@ POST /api/v1/users
 Registers a new user. Username and email must be unique (case-insensitive). Hash the password
 before storing it. Returns an access token and sets the refresh cookie (see auth.txt), so the new
 user is logged in immediately. Rate limited.
+The user starts unverified and is emailed a verification link (see email_verification.txt). The
+email is sent in the background: the response does not wait for it, and registration succeeds even
+if it cannot be sent.
 
 Request body:
 {
