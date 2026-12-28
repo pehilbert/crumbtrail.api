@@ -10,6 +10,7 @@ All recipe responses share this shape:
         { "quantity": 2 or null, "unit": "cup" or null, "ingredient": "flour", "adjective": "sifted" or null }
     ],
     "steps": ["Preheat the oven to 350F.", "Mash the bananas."],
+    "visibility": "Public" or "Private",
     "publishedAt": "2026-11-14T12:00:00.000Z",
     "editedAt": "2026-11-15T09:30:00.000Z" or null
 }
@@ -29,10 +30,12 @@ Validation rules:
     - ingredient: 1-100 chars
     - adjective: 1-50 chars, or null (optional, defaults to null)
 - steps: 1-100 entries, each 1-5000 chars
+- visibility: "Public" or "Private"
 Unknown fields are rejected (400).
 
 Archived recipes, and recipes whose author is deactivated, behave as if they don't exist (404)
 on every endpoint, for the author too.
+A private recipe behaves the same way (404, never 403) for everyone except its author.
 Error order: 400 (bad ID or body), 401 (token), 404 (recipe), 403 (not the author).
 
 GET /api/v1/recipes/me
@@ -42,11 +45,13 @@ Successful response (200): array of recipe summaries
 Missing or invalid token: 401
 
 GET /api/v1/recipes/{id}
-Returns a recipe with its journal entries. Does not require auth.
+Returns a recipe with its journal entries. Auth is optional: a token is only needed to read your own
+private recipes, but an invalid or expired one gets a 401.
 
 Successful response (200): full recipe
 Invalid recipe ID (not a GUID): 400
-Recipe does not exist or is archived: 404
+Invalid or expired token: 401
+Recipe does not exist, is archived, or is private to someone else: 404
 
 POST /api/v1/recipes
 Creates a recipe. The author is the user identified by the auth token.
@@ -58,7 +63,8 @@ Request body:
     "tags": ["baking"] (optional, defaults to []),
     "timeEstimateMinutes": 75 or null (optional),
     "ingredients": [{ "quantity": 2, "unit": "cup", "ingredient": "flour", "adjective": "sifted" }],
-    "steps": ["Preheat the oven to 350F."]
+    "steps": ["Preheat the oven to 350F."],
+    "visibility": "Public" (optional, defaults to "Public")
 }
 
 Successful response (201): full recipe (with "journals": [])
@@ -90,3 +96,51 @@ Invalid recipe ID: 400
 Missing or invalid token: 401
 Not the author: 403
 Recipe does not exist or is already archived: 404
+
+POST /api/v1/recipes/search
+Searches recipes by title, tags and description, best match first (title matches count most, then
+tags, then description; equal matches are newest first). Uses Atlas Search (see model/recipe.txt).
+- Small typos ("choclate") and unfinished words ("choc") match titles and tags; typos also match
+  descriptions. Typos are only allowed in words of 4 or more letters.
+- With several words, recipes matching any of them are returned.
+- Only public, non-archived recipes of active authors are returned.
+- New and changed recipes can take a few seconds to show up, since the index trails the database.
+Rate limit: the default.
+
+Auth is optional. A token identifies the searching user, to apply visibility policies:
+- users are not shown their own recipes
+- anonymous users only see Public recipes
+- in the future if we have a "FollowersOnly" visibility of some kind, that could be applied as well
+An invalid or expired token gets a 401 rather than being treated as anonymous, so clients know to
+refresh it.
+
+Request body:
+{
+    "searchTerm": "cookies" (1-100 chars, trimmed),
+    "page": 1 (optional, 1-10000, defaults to 1),
+    "pageSize": 20 (optional, 1-50, defaults to 20)
+}
+
+Successful response (200): only cheap, essential metadata for UI cards, no full recipes
+{
+    "page": 1,
+    "pageStartRecord": 1,
+    "pageEndRecord": 20,
+    "pageRecords": 20,
+    "totalRecords": 56,
+    "recipes": [
+        {
+            "id": "recipe ID",
+            "author": { "id": "user ID", "username": "bob123" },
+            "title": "Chocolate Chip Cookies",
+            "description": "Gooey and delicious" or null,
+            "tags": ["cookies", "dessert", "chocolatechip"],
+            "timeEstimateMinutes": 45 or null
+        }
+    ]
+}
+A page with no results is still a 200, with "recipes": [] and pageStartRecord, pageEndRecord and
+pageRecords all 0.
+Invalid request: 400
+Invalid or expired token: 401
+Too many requests: 429 (IP-based)

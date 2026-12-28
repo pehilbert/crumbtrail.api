@@ -29,23 +29,28 @@ export class RecipesService {
   }
 
   /**
-   * Finds a recipe that anyone may see: not archived, and its author is still
-   * active. Throws 404 otherwise.
+   * Finds a recipe the viewer may see: not archived, its author is still
+   * active, and it is not someone else's private recipe. Throws 404 otherwise.
+   * The viewer is undefined for anonymous callers.
    */
-  async getLive(id: string): Promise<LiveRecipe> {
+  async getLive(id: string, viewer: User | undefined): Promise<LiveRecipe> {
     const recipe = await this.recipeModel
       .findOne({ _id: id, archived: false })
       .lean<Recipe>();
     const author = recipe
       ? await this.users.findActiveById(recipe.authorId)
       : null;
-    if (!recipe || !author) throw new NotFoundException('Recipe not found');
+    const hidden =
+      recipe?.visibility === 'Private' && recipe.authorId !== viewer?._id;
+    if (!recipe || !author || hidden) {
+      throw new NotFoundException('Recipe not found');
+    }
     return { recipe, author };
   }
 
   /** Like getLive, but also throws 403 unless the user is the author. */
   async getOwned(id: string, user: User): Promise<LiveRecipe> {
-    const live = await this.getLive(id);
+    const live = await this.getLive(id, user);
     if (live.recipe.authorId !== user._id) {
       throw new ForbiddenException('You can only modify your own recipes');
     }
