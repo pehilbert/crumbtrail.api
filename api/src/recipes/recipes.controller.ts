@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { OptionalAuth } from '../auth/optional-auth.decorator.js';
 import { ApiErrors } from '../openapi/openapi.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import type { User } from '../users/user.schema.js';
 import { toJournalView } from './journal.views.js';
 import { JournalsService } from './journals.service.js';
@@ -49,6 +50,13 @@ import { RecipesService } from './recipes.service.js';
 
 const NOT_FOUND =
   'Recipe does not exist, is archived, is private to someone else, or its author is deactivated';
+
+// Its own, higher limit: search-as-you-type sends many requests.
+const SEARCH_RATE_LIMIT = {
+  name: 'recipe-search',
+  limit: 120,
+  windowMs: 60_000,
+};
 
 @ApiTags('recipes')
 @Controller({ path: 'recipes', version: '1' })
@@ -82,6 +90,7 @@ export class RecipesController {
   }
 
   @OptionalAuth()
+  @RateLimit(SEARCH_RATE_LIMIT)
   @Post('search')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -99,7 +108,7 @@ export class RecipesController {
   @ApiErrors(
     { 400: 'Invalid body' },
     { 401: 'Invalid or expired token (no token is fine)' },
-    { 429: 'Too many requests' },
+    { 429: 'More than 120 searches a minute from one IP' },
   )
   search(
     @CurrentUser() viewer: User | undefined,

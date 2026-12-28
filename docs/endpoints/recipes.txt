@@ -105,7 +105,8 @@ tags, then description; equal matches are newest first). Uses Atlas Search (see 
 - With several words, recipes matching any of them are returned.
 - Only public, non-archived recipes of active authors are returned.
 - New and changed recipes can take a few seconds to show up, since the index trails the database.
-Rate limit: the default.
+Rate limit: 120 a minute per IP, counted separately from other endpoints (higher than the default,
+for search-as-you-type).
 
 Auth is optional. A token identifies the searching user, to apply visibility policies:
 - users are not shown their own recipes

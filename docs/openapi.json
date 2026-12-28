@@ -779,7 +779,7 @@
             }
           },
           "429": {
-            "description": "Too many requests",
+            "description": "More than 120 searches a minute from one IP",
             "content": {
               "application/json": {
                 "schema": {
