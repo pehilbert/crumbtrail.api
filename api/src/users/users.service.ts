@@ -32,6 +32,14 @@ export class UsersService implements OnModuleInit {
     return this.userModel.findOne({ _id: id, active: true }).lean<User>();
   }
 
+  /** The active users among these IDs, keyed by ID. */
+  async findActiveByIds(ids: string[]): Promise<Map<string, User>> {
+    const users = await this.userModel
+      .find({ _id: { $in: ids }, active: true })
+      .lean<User[]>();
+    return new Map(users.map((user) => [user._id, user]));
+  }
+
   /**
    * Finds an active user by username or email (an "@" means email), including
    * the password hash, for checking credentials.

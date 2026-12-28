@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RECIPE_VISIBILITIES } from './recipe.schema.js';
 
 export const recipeIdSchema = z.uuid({ error: 'id must be a valid GUID' });
 
@@ -9,6 +10,8 @@ const tags = z
   .max(20)
   .transform((values) => [...new Set(values)]);
 const timeEstimateMinutes = z.int().min(1).max(10_080).nullable();
+
+const visibility = z.enum(RECIPE_VISIBILITIES);
 
 const optionalText = (max: number) =>
   z.string().trim().min(1).max(max).nullable().optional().default(null);
@@ -30,6 +33,7 @@ export const createRecipeSchema = z
     timeEstimateMinutes: timeEstimateMinutes.optional().default(null),
     ingredients,
     steps,
+    visibility: visibility.optional().default('Public'),
   })
   .meta({ id: 'CreateRecipeRequest' });
 export type CreateRecipeDto = z.infer<typeof createRecipeSchema>;
@@ -42,6 +46,7 @@ export const updateRecipeSchema = z
     timeEstimateMinutes,
     ingredients,
     steps,
+    visibility,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, {
@@ -49,3 +54,12 @@ export const updateRecipeSchema = z
   })
   .meta({ id: 'UpdateRecipeRequest' });
 export type UpdateRecipeDto = z.infer<typeof updateRecipeSchema>;
+
+export const searchRecipesSchema = z
+  .strictObject({
+    searchTerm: z.string().trim().min(1).max(100),
+    page: z.int().min(1).max(10_000).optional().default(1),
+    pageSize: z.int().min(1).max(50).optional().default(20),
+  })
+  .meta({ id: 'SearchRecipesRequest' });
+export type SearchRecipesDto = z.infer<typeof searchRecipesSchema>;

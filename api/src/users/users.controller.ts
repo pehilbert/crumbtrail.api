@@ -21,6 +21,7 @@ import {
 import { type AccessToken, accessTokenSchema } from '../auth/auth.views.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Public } from '../auth/public.decorator.js';
+import { RecipeAuthorsService } from '../recipes/recipe-authors.service.js';
 import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { authRateLimit } from '../rate-limit/rate-limit.service.js';
 import {
@@ -61,6 +62,7 @@ export class UsersController {
     private readonly sessions: SessionsService,
     private readonly refreshCookie: RefreshCookie,
     private readonly emailVerification: EmailVerificationService,
+    private readonly recipeAuthors: RecipeAuthorsService,
   ) {}
 
   @Public()
@@ -172,6 +174,7 @@ export class UsersController {
       throw new NotFoundException('User not found');
     }
     await this.sessions.endAllForUser(id);
+    await this.recipeAuthors.setActive(id, false);
     this.refreshCookie.clear(response);
     return { id, active: false };
   }

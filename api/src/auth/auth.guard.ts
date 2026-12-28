@@ -9,6 +9,7 @@ import type { Request } from 'express';
 import { TokenService } from '../security/token.service.js';
 import type { User } from '../users/user.schema.js';
 import { UsersService } from '../users/users.service.js';
+import { IS_OPTIONAL_AUTH_KEY } from './optional-auth.decorator.js';
 import { IS_PUBLIC_KEY } from './public.decorator.js';
 
 export interface AuthenticatedRequest extends Request {
@@ -17,7 +18,7 @@ export interface AuthenticatedRequest extends Request {
 
 /**
  * Global guard: every route needs a valid bearer token for an active user,
- * unless it is marked @Public().
+ * unless it is marked @Public() or @OptionalAuth().
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -35,6 +36,18 @@ export class AuthGuard implements CanActivate {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
+    // Only a request without credentials is anonymous. A bad token still gets
+    // a 401, so clients know to refresh it.
+    if (
+      request.headers.authorization === undefined &&
+      this.reflector.getAllAndOverride<boolean>(IS_OPTIONAL_AUTH_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return true;
+    }
+
     const token = extractBearerToken(request.headers.authorization);
     if (!token) throw new UnauthorizedException('Missing bearer token');
 

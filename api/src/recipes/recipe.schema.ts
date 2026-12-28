@@ -17,6 +17,10 @@ export class Ingredient {
   adjective: string | null;
 }
 
+/** Who may see a recipe. Private means only its author. */
+export const RECIPE_VISIBILITIES = ['Public', 'Private'] as const;
+export type RecipeVisibility = (typeof RECIPE_VISIBILITIES)[number];
+
 const IngredientSchema = SchemaFactory.createForClass(Ingredient);
 
 @Schema({
@@ -58,6 +62,17 @@ export class Recipe {
   /** Soft delete. Archived recipes are treated as missing everywhere. */
   @Prop({ type: Boolean, required: true, default: false })
   archived: boolean;
+
+  /** Missing on recipes created before it existed, which are Public. */
+  @Prop({ type: String, enum: RECIPE_VISIBILITIES, default: 'Public' })
+  visibility?: RecipeVisibility;
+
+  /**
+   * Copy of the author's `active` flag, so search can filter and count without
+   * joining to users. Only search reads it; other lookups check the user.
+   */
+  @Prop({ type: Boolean, default: true })
+  authorActive?: boolean;
 
   /** Set by Mongoose timestamps. */
   publishedAt: Date;
