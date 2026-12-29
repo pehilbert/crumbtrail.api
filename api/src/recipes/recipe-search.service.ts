@@ -6,9 +6,9 @@ import { UsersService } from '../users/users.service.js';
 import { Recipe } from './recipe.schema.js';
 import {
   type RecipeCardFields,
-  type RecipeSearchResults,
+  type RecipePage,
   toRecipeCard,
-  toRecipeSearchResults,
+  toRecipePage,
 } from './recipe.views.js';
 import { RECIPE_SEARCH_INDEX } from './recipe-search.index.js';
 import type { SearchRecipesDto } from './recipes.schemas.js';
@@ -31,7 +31,7 @@ export class RecipeSearchService {
   async search(
     { searchTerm, page, pageSize }: SearchRecipesDto,
     viewer: User | undefined,
-  ): Promise<RecipeSearchResults> {
+  ): Promise<RecipePage> {
     const operator = {
       index: RECIPE_SEARCH_INDEX,
       compound: {
@@ -89,7 +89,7 @@ export class RecipeSearchService {
       const author = authors.get(recipe.authorId);
       return author ? [toRecipeCard(recipe, author)] : [];
     });
-    return toRecipeSearchResults(
+    return toRecipePage(
       cards,
       { page, pageSize },
       Number(meta?.count.total ?? 0),

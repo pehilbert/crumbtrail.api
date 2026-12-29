@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  pageInfoShape,
+  type PageRequest,
+  toPageInfo,
+} from '../pagination/pagination.js';
+import type { SharedRecipesSummary } from '../recipes/shared-recipes.service.js';
 import type { User } from './user.schema.js';
 
 /** What anyone may see about a user. */
@@ -21,6 +27,30 @@ export const privateProfileSchema = publicProfileSchema
   .meta({ id: 'PrivateProfile' });
 export type PrivateProfile = z.infer<typeof privateProfileSchema>;
 
+/** One user search result: only what a user card needs. */
+export const userCardSchema = publicProfileSchema
+  .pick({
+    id: true,
+    username: true,
+    firstName: true,
+    lastName: true,
+    pronouns: true,
+  })
+  .extend({
+    recipeCount: z.int(),
+    recentRecipes: z.array(
+      z.object({ id: z.uuid(), title: z.string() }).meta({ id: 'RecipeLink' }),
+    ),
+  })
+  .meta({ id: 'UserCard' });
+export type UserCard = z.infer<typeof userCardSchema>;
+
+/** POST /users/search. */
+export const userSearchResultsSchema = z
+  .object({ ...pageInfoShape, users: z.array(userCardSchema) })
+  .meta({ id: 'UserSearchResults' });
+export type UserSearchResults = z.infer<typeof userSearchResultsSchema>;
+
 /** Response to DELETE /users/{id}. */
 export const deactivatedUserSchema = z
   .object({ id: z.uuid(), active: z.literal(false) })
@@ -41,4 +71,37 @@ export function toPublicProfile(user: User): PublicProfile {
 
 export function toPrivateProfile(user: User): PrivateProfile {
   return { ...toPublicProfile(user), email: user.email };
+}
+
+/** The fields of a user that a search result shows. */
+export type UserCardFields = Pick<
+  User,
+  '_id' | 'username' | 'firstName' | 'lastName' | 'pronouns'
+>;
+
+/** `shared` is undefined for users who share no recipes. */
+export function toUserCard(
+  user: UserCardFields,
+  shared: SharedRecipesSummary | undefined,
+): UserCard {
+  return {
+    id: user._id,
+    username: user.username,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    pronouns: user.pronouns ?? null,
+    recipeCount: shared?.count ?? 0,
+    recentRecipes: (shared?.recent ?? []).map(({ _id, title }) => ({
+      id: _id,
+      title,
+    })),
+  };
+}
+
+export function toUserSearchResults(
+  users: UserCard[],
+  request: PageRequest,
+  totalRecords: number,
+): UserSearchResults {
+  return { ...toPageInfo(request, users.length, totalRecords), users };
 }

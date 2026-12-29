@@ -23,9 +23,9 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
 ## Commands (run in `api/`)
 
 - `npm run start:dev`: needs MongoDB with Atlas Search (`docker compose up -d`, port 27018) and a `.env` file (see `.env.example`).
-- `npm run search:sync`: prepares the database in `.env` for recipe search (backfills fields, creates or updates the search index). Run it once per database, and again after changing `src/recipes/recipe-search.index.ts`.
+- `npm run search:sync`: prepares the database in `.env` for recipe and user search (backfills recipe fields, creates or updates both search indexes). Run it once per database, and again after changing `src/recipes/recipe-search.index.ts` or `src/users/user-search.index.ts`.
 - `npm test`: unit tests (`*.spec.ts`, kept next to the source file).
-- `npm run test:e2e`: e2e tests (`test/*.e2e-spec.ts`). They run against `mongodb-memory-server`, so no database is needed, except `recipe-search.e2e-spec.ts`, which starts an Atlas Search container and needs Docker running.
+- `npm run test:e2e`: e2e tests (`test/*.e2e-spec.ts`). They run against `mongodb-memory-server`, so no database is needed, except `recipe-search.e2e-spec.ts` and `user-search.e2e-spec.ts`, which start an Atlas Search container and need Docker running.
 - `npm run openapi`: regenerates `docs/openapi.json`. Run it whenever routes, request schemas or views change, and commit the result; `npm run test:e2e` fails while the committed spec is stale.
 - `npm run lint`, `npm run format`, `npx tsc --noEmit -p tsconfig.json`
 
@@ -50,8 +50,9 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
 - **Responses:** map documents through view functions (for example `toPublicProfile`). Never return `passwordHash`, which is `select: false` on the schema.
 - **Soft deletes:** users use an `active` flag (deactivation); recipes use an `archived` flag (archiving, which may be reversible later). Lookups of live records filter on the flag. Recipes also carry `authorActive`, a copy of the author's `active` for search; change it through `RecipeAuthorsService.setActive` whenever `active` changes. Journal entries are hard-deleted.
 - **Sub-entities:** journals live in `src/recipes/` as part of `RecipesModule`, since an entry only exists as part of a recipe and both sides need each other. Ownership of an entry is checked through its recipe (`RecipesService.getOwned`).
-- **Recipe visibility:** private recipes return 404 (never 403) to everyone but the author. Read recipes through `RecipesService.getLive(id, viewer)` or `getOwned`, which enforce it.
-- **Search:** `RecipeSearchService` uses Atlas Search (`$search`). The index trails writes slightly, so tests retry assertions about results.
+- **Recipe visibility:** private recipes return 404 (never 403) to everyone but the author. Read recipes through `RecipesService.getLive(id, viewer)` or `getOwned`, which enforce it. `SharedRecipesService` (exported by `RecipeAuthorsModule`, so `UsersModule` can use it) lists and counts what authors share with everyone.
+- **Search:** `RecipeSearchService` and `UserSearchService` use Atlas Search (`$search`). Each index is defined in a `*-search.index.ts` file, and `syncSearchIndex` in `src/search/` creates or updates it. The indexes trail writes slightly, so tests retry assertions about results. Never add emails to the user index.
+- **Pagination:** build paginated responses from `pageInfoShape` and `toPageInfo` in `src/pagination/`.
 - **Uniqueness:** enforce with unique indexes, not check-then-insert. Translate Mongo duplicate key errors (code 11000) into a 409.
 - **OpenAPI:** `@nestjs/swagger`, set up in `src/openapi/openapi.ts` and mounted by `configureApp` when `SWAGGER_ENABLED` is true (UI at `/api/docs`, JSON at `/api/docs-json`). Request bodies and params come from the Zod schemas automatically. On every route, add:
   - `@ApiTags` on the controller and `@ApiOperation({ summary, description })` on the handler.
@@ -73,7 +74,7 @@ Backend for Crumbtrail, a recipe-sharing app. Built with NestJS 12 and MongoDB (
 Update this section as work lands.
 
 - **Current phase:** Phase 0 (MVP).
-- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`). Password reset and the mail service (`feat/password-reset`, see `docs/endpoints/password_reset.txt` and `docs/services/mail.txt`), with a MongoDB-backed `@RateLimit` in `src/rate-limit/`. Email verification (`feat/email-verification`, see `docs/endpoints/email_verification.txt`); the `emailVerified` flag is recorded but restricts nothing yet. Recipe visibility and search (`feature/recipe-search`, see `docs/endpoints/recipes.txt`), the first Phase 1 discovery feature.
+- **Done:** users and auth (PR #1). Recipes and journals CRUD (PR #2, see `docs/endpoints/recipes.txt` and `docs/endpoints/journals.txt`). Swagger/OpenAPI with the committed spec at `docs/openapi.json` (PR #3). Refresh tokens, logout, CORS and CSRF protection (`feature/auth-refresh`, see `docs/endpoints/auth.txt`). Password reset and the mail service (`feat/password-reset`, see `docs/endpoints/password_reset.txt` and `docs/services/mail.txt`), with a MongoDB-backed `@RateLimit` in `src/rate-limit/`. Email verification (`feat/email-verification`, see `docs/endpoints/email_verification.txt`); the `emailVerified` flag is recorded but restricts nothing yet. Recipe visibility and search (`feature/recipe-search`, see `docs/endpoints/recipes.txt`), the first Phase 1 discovery feature. User search and the public list of a user's recipes (`feature/user-search`, see `docs/endpoints/users.txt`).
 - **Not done yet:** nothing outstanding for Phase 0 on the API side.
 - **Resolved design questions:** journals have no author field (always the recipe author); time estimates are whole minutes (`timeEstimateMinutes`).
 - **Deferred:** pagination on `GET /recipes/me` and journal lists; un-archiving recipes; refresh tokens for native mobile clients (GitHub issue #4; needed for the Capacitor/Ionic port, not before);
