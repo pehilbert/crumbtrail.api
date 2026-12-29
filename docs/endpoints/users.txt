@@ -32,6 +32,70 @@ Successful Response (200): public profile
 Invalid user ID (not a GUID): 400
 User does not exist or is deactivated: 404
 
+GET /api/v1/users/{id}/recipes?page=1&pageSize=20
+Lists the recipes a user has shared, newest first, for their public profile page. Does not require
+auth, and returns the same thing to everyone: private and archived recipes are never included, not
+even when the caller is their author (GET /api/v1/recipes/me is for that).
+
+Query parameters:
+- page: optional, 1-10000, defaults to 1
+- pageSize: optional, 1-50, defaults to 20
+
+Successful response (200): the same page of recipe cards as POST /api/v1/recipes/search (see
+recipes.txt). totalRecords is the number of recipes the user has shared. A page with no results is
+still a 200, with "recipes": [].
+Invalid user ID (not a GUID), page or pageSize: 400
+User does not exist or is deactivated: 404
+
+POST /api/v1/users/search
+Finds people by username, first name and last name, best match first. Uses Atlas Search (see
+model/user.txt).
+- An exact username counts most, then whole names, then unfinished words ("min" finds "Mina" and
+  "minaeats"), then small typos ("Kowalsky"). Typos are only allowed in words of 4 or more letters.
+- With several words, every word must match one of the three fields, in any order, so "mina park"
+  and "park mi" find Mina Park but not every other Park. (Recipe search matches any of the words.)
+  A single letter next to longer words doesn't have to match, so results don't vanish at "mina p".
+- A "@" at the start of a word is ignored, so "@minaeats" works.
+- Only active users are returned. Email addresses are never searched or returned.
+- New and changed users can take a few seconds to show up, since the index trails the database.
+Rate limit: 120 a minute per IP, counted separately from other endpoints, including recipe search.
+
+Auth is optional. A token identifies the searching user, who is left out of the results. An invalid
+or expired token gets a 401 rather than being treated as anonymous, so clients know to refresh it.
+
+Request body:
+{
+    "searchTerm": "mina" (1-100 chars, trimmed; must contain something besides "@" and spaces),
+    "page": 1 (optional, 1-10000, defaults to 1),
+    "pageSize": 20 (optional, 1-50, defaults to 20)
+}
+
+Successful response (200):
+{
+    "page": 1,
+    "pageStartRecord": 1,
+    "pageEndRecord": 20,
+    "pageRecords": 20,
+    "totalRecords": 34,
+    "users": [
+        {
+            "id": "user ID",
+            "username": "minaeats",
+            "firstName": "Mina",
+            "lastName": "Park",
+            "pronouns": "she/her" or null,
+            "recipeCount": 14 (recipes shared: public and not archived),
+            "recentRecipes": [ { "id": "recipe ID", "title": "Crispy Chili Oil Noodles" } ]
+                (the newest 3 of those, newest first; [] if there are none)
+        }
+    ]
+}
+A page with no results is still a 200, with "users": [] and pageStartRecord, pageEndRecord and
+pageRecords all 0.
+Invalid request: 400
+Invalid or expired token: 401
+Too many requests: 429 (IP-based)
+
 POST /api/v1/users
 Registers a new user. Username and email must be unique (case-insensitive). Hash the password
 before storing it. Returns an access token and sets the refresh cookie (see auth.txt), so the new

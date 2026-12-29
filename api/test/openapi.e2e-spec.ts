@@ -54,11 +54,14 @@ describe('OpenAPI document (e2e)', () => {
       '/api/v1/journals/{id}',
       '/api/v1/recipes',
       '/api/v1/recipes/me',
+      '/api/v1/recipes/search',
       '/api/v1/recipes/{id}',
       '/api/v1/recipes/{recipeId}/journals',
       '/api/v1/users',
       '/api/v1/users/me',
+      '/api/v1/users/search',
       '/api/v1/users/{id}',
+      '/api/v1/users/{id}/recipes',
     ]);
   });
 
@@ -68,12 +71,27 @@ describe('OpenAPI document (e2e)', () => {
       type: 'http',
       scheme: 'bearer',
     });
-    expect(document.paths['/api/v1/recipes/{id}'].get.security).toEqual([]);
     expect(document.paths['/api/v1/auth/login'].post.security).toEqual([]);
+    expect(document.paths['/api/v1/users/{id}/recipes'].get.security).toEqual(
+      [],
+    );
     expect(
       document.paths['/api/v1/recipes/{id}'].patch.security,
     ).toBeUndefined();
     expect(JSON.stringify(document)).not.toContain('x-public');
+  });
+
+  it('documents the token as optional where anonymous callers are allowed', () => {
+    for (const operation of [
+      document.paths['/api/v1/recipes/search'].post,
+      document.paths['/api/v1/recipes/{id}'].get,
+      document.paths['/api/v1/recipes/{recipeId}/journals'].get,
+      document.paths['/api/v1/journals/{id}'].get,
+      document.paths['/api/v1/users/search'].post,
+    ]) {
+      expect(operation.security).toEqual([{}, { bearer: [] }]);
+    }
+    expect(JSON.stringify(document)).not.toContain('x-optional-auth');
   });
 
   it('documents the refresh cookie on the session endpoints', () => {
@@ -147,7 +165,12 @@ describe('OpenAPI document (e2e)', () => {
 
   it('documents responses with named schemas', () => {
     const get = document.paths['/api/v1/recipes/{id}'].get;
-    expect(Object.keys(get.responses).sort()).toEqual(['200', '400', '404']);
+    expect(Object.keys(get.responses).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+      '404',
+    ]);
     expect(document.components.schemas).toHaveProperty('Recipe');
     expect(document.components.schemas).toHaveProperty('JournalEntry');
     expect(document.components.schemas).toHaveProperty('ErrorResponse');

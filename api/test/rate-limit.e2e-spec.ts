@@ -3,10 +3,11 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { Connection } from 'mongoose';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 
-describe('Password reset rate limits (e2e)', () => {
+describe('Rate limits (e2e)', () => {
   let mongo: MongoMemoryServer;
   let app: INestApplication<App>;
   let connection: Connection;
@@ -77,6 +78,17 @@ describe('Password reset rate limits (e2e)', () => {
         .send({ password: 'whatever12' });
     for (let i = 0; i < 10; i++) await reset().expect(401);
     await reset().expect(429);
+  });
+
+  it('allows 120 searches a minute of each kind, apart from the default limit', async () => {
+    // An empty body is rejected after the limit is counted, so no search index is needed.
+    for (const path of ['/api/v1/recipes/search', '/api/v1/users/search']) {
+      const search = () => http().post(path).send({});
+      for (let i = 0; i < 120; i++) await search().expect(400);
+      await search().expect(429);
+    }
+    await presentCode().expect(400);
+    await http().get(`/api/v1/recipes/${randomUUID()}`).expect(404);
   });
 
   it('never lets parallel requests exceed the limit', async () => {

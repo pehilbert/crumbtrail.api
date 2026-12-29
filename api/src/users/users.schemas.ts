@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toSearchWords } from './user-search.query.js';
 
 export const userIdSchema = z.uuid({ error: 'id must be a valid GUID' });
 
@@ -41,3 +42,26 @@ export const updateUserSchema = z
   })
   .meta({ id: 'UpdateUserRequest' });
 export type UpdateUserDto = z.infer<typeof updateUserSchema>;
+
+export const searchUsersSchema = z
+  .strictObject({
+    searchTerm: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine((term) => toSearchWords(term).length > 0, {
+        error: 'searchTerm must contain something besides "@" and spaces',
+      }),
+    page: z.int().min(1).max(10_000).optional().default(1),
+    pageSize: z.int().min(1).max(50).optional().default(20),
+  })
+  .meta({ id: 'SearchUsersRequest' });
+export type SearchUsersDto = z.infer<typeof searchUsersSchema>;
+
+/** Query parameters arrive as strings, so these are converted. */
+export const userRecipesQuerySchema = z.strictObject({
+  page: z.coerce.number().int().min(1).max(10_000).optional().default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).optional().default(20),
+});
+export type UserRecipesQuery = z.infer<typeof userRecipesQuerySchema>;

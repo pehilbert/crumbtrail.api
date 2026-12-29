@@ -19,7 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { Public } from '../auth/public.decorator.js';
+import { OptionalAuth } from '../auth/optional-auth.decorator.js';
 import { ApiErrors } from '../openapi/openapi.js';
 import type { User } from '../users/user.schema.js';
 import type { Journal } from './journal.schema.js';
@@ -38,9 +38,9 @@ import { recipeIdSchema } from './recipes.schemas.js';
 import { RecipesService } from './recipes.service.js';
 
 const RECIPE_NOT_FOUND =
-  'Recipe does not exist, is archived, or its author is deactivated';
+  'Recipe does not exist, is archived, is private to someone else, or its author is deactivated';
 const ENTRY_NOT_FOUND =
-  'Entry does not exist, or its recipe is archived or its author deactivated';
+  'Entry does not exist, or its recipe is archived, private to someone else, or its author deactivated';
 
 /**
  * Creating and listing entries goes through their recipe
@@ -54,7 +54,7 @@ export class JournalsController {
     private readonly recipes: RecipesService,
   ) {}
 
-  @Public()
+  @OptionalAuth()
   @Get('recipes/:recipeId/journals')
   @ApiOperation({
     summary: "List a recipe's journal entries",
@@ -64,11 +64,16 @@ export class JournalsController {
     description: 'The entries',
     standardSchema: z.array(journalViewSchema),
   })
-  @ApiErrors({ 400: 'Invalid recipe ID' }, { 404: RECIPE_NOT_FOUND })
+  @ApiErrors(
+    { 400: 'Invalid recipe ID' },
+    { 401: 'Invalid or expired token (no token is fine)' },
+    { 404: RECIPE_NOT_FOUND },
+  )
   async listForRecipe(
     @Param('recipeId', { schema: recipeIdSchema }) recipeId: string,
+    @CurrentUser() viewer: User | undefined,
   ): Promise<JournalView[]> {
-    await this.recipes.getLive(recipeId);
+    await this.recipes.getLive(recipeId, viewer);
     const journals = await this.journals.listForRecipe(recipeId);
     return journals.map(toJournalView);
   }
@@ -97,19 +102,24 @@ export class JournalsController {
     return toJournalView(await this.journals.create(recipeId, dto.content));
   }
 
-  @Public()
+  @OptionalAuth()
   @Get('journals/:id')
   @ApiOperation({ summary: 'Get a journal entry' })
   @ApiOkResponse({
     description: 'The entry',
     standardSchema: journalViewSchema,
   })
-  @ApiErrors({ 400: 'Invalid journal ID' }, { 404: ENTRY_NOT_FOUND })
+  @ApiErrors(
+    { 400: 'Invalid journal ID' },
+    { 401: 'Invalid or expired token (no token is fine)' },
+    { 404: ENTRY_NOT_FOUND },
+  )
   async findOne(
     @Param('id', { schema: journalIdSchema }) id: string,
+    @CurrentUser() viewer: User | undefined,
   ): Promise<JournalView> {
     const journal = await this.getJournal(id);
-    await this.recipes.getLive(journal.recipeId);
+    await this.recipes.getLive(journal.recipeId, viewer);
     return toJournalView(journal);
   }
 

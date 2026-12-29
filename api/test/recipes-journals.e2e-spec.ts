@@ -148,6 +148,7 @@ describe('Recipes & journals (e2e)', () => {
           { quantity: 3, unit: null, ingredient: 'bananas', adjective: null },
         ],
         steps: ['Preheat the oven to 350F.', 'Mash the bananas.'],
+        visibility: 'Public',
         publishedAt: expect.any(String),
         editedAt: null,
         journals: [],
@@ -172,6 +173,7 @@ describe('Recipes & journals (e2e)', () => {
         description: null,
         tags: [],
         timeEstimateMinutes: null,
+        visibility: 'Public',
       });
       expect(res.body.ingredients[1]).toEqual({
         quantity: null,
@@ -191,6 +193,7 @@ describe('Recipes & journals (e2e)', () => {
         'too many tags',
         { tags: Array.from({ length: 21 }, (_, i) => `t${i}`) },
       ],
+      ['an unknown visibility', { visibility: 'Friends' }],
       ['an author field', { authorId: UNKNOWN_ID }],
       [
         'an unknown ingredient field',
@@ -262,6 +265,93 @@ describe('Recipes & journals (e2e)', () => {
         .set(owner.auth)
         .expect(200);
       await http().get(`/api/v1/recipes/${id}`).expect(404);
+    });
+  });
+
+  describe('private recipes', () => {
+    it('returns the recipe and its journals to the author only', async () => {
+      const owner = await register();
+      const other = await register();
+      const { id } = await createRecipe(owner, { visibility: 'Private' });
+      const journal = await addJournal(owner, id, 'Secret.');
+
+      for (const path of [
+        `recipes/${id}`,
+        `recipes/${id}/journals`,
+        `journals/${journal.id}`,
+      ]) {
+        await http().get(`/api/v1/${path}`).set(owner.auth).expect(200);
+        await http().get(`/api/v1/${path}`).set(other.auth).expect(404);
+        await http().get(`/api/v1/${path}`).expect(404);
+      }
+      const mine = await http()
+        .get('/api/v1/recipes/me')
+        .set(owner.auth)
+        .expect(200);
+      expect(mine.body).toMatchObject([{ id, visibility: 'Private' }]);
+    });
+
+    it("returns 404, not 403, when changing someone else's", async () => {
+      const owner = await register();
+      const other = await register();
+      const { id } = await createRecipe(owner, { visibility: 'Private' });
+      const journal = await addJournal(owner, id, 'Secret.');
+      const as = (test: request.Test) => test.set(other.auth);
+
+      await as(http().patch(`/api/v1/recipes/${id}`))
+        .send({ title: 'Mine now' })
+        .expect(404);
+      await as(http().delete(`/api/v1/recipes/${id}`)).expect(404);
+      await as(http().post(`/api/v1/recipes/${id}/journals`))
+        .send({ content: 'Hi' })
+        .expect(404);
+      await as(http().patch(`/api/v1/journals/${journal.id}`))
+        .send({ content: 'Hi' })
+        .expect(404);
+      await as(http().delete(`/api/v1/journals/${journal.id}`)).expect(404);
+    });
+
+    it('can be made public and private again', async () => {
+      const owner = await register();
+      const { id } = await createRecipe(owner, { visibility: 'Private' });
+      for (const [visibility, status] of [
+        ['Public', 200],
+        ['Private', 404],
+      ] as const) {
+        const res = await http()
+          .patch(`/api/v1/recipes/${id}`)
+          .set(owner.auth)
+          .send({ visibility })
+          .expect(200);
+        expect(res.body.visibility).toBe(visibility);
+        await http().get(`/api/v1/recipes/${id}`).expect(status);
+      }
+    });
+
+    it('treats recipes from before the field existed as public', async () => {
+      const owner = await register();
+      const { id } = await createRecipe(owner);
+      await connection
+        .collection('recipes')
+        .updateOne({ _id: id as any }, { $unset: { visibility: '' } });
+      const res = await http().get(`/api/v1/recipes/${id}`).expect(200);
+      expect(res.body.visibility).toBe('Public');
+    });
+
+    it('rejects an invalid token instead of treating it as anonymous', async () => {
+      const owner = await register();
+      const { id } = await createRecipe(owner);
+      const journal = await addJournal(owner, id, 'Hello.');
+      for (const path of [
+        `recipes/${id}`,
+        `recipes/${id}/journals`,
+        `journals/${journal.id}`,
+      ]) {
+        await http()
+          .get(`/api/v1/${path}`)
+          .set('Authorization', 'Bearer nope')
+          .expect(401);
+      }
     });
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "crumbtrail-api",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Backend REST API for Crumbtrail, the recipe sharing app.",
   "author": "Peter Hilbert",
   "private": true,
@@ -20,6 +20,7 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "search:sync": "nest build && node --env-file=.env dist/scripts/sync-search.js",
     "openapi": "vitest run --config ./vitest.config.e2e.ts test/openapi.e2e-spec.ts --update"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "@nestjs/mau": "^0.2.6",
     "@nestjs/schematics": "^12.0.0",
     "@nestjs/testing": "^12.0.1",
+    "@testcontainers/mongodb": "^12.2.4",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "@types/nodemailer": "^8.0.2",

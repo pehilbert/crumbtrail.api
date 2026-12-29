@@ -21,3 +21,9 @@ Notes:
 - Deactivated (Active = false) users keep their username and email reserved.
 - Deactivated users cannot log in, existing tokens stop working (access tokens are rejected and
   refresh tokens are deleted, see refresh_token.txt), and their profile returns 404.
+- Search uses the Atlas Search index "userSearch" (defined in api/src/users/user-search.index.ts). It
+  holds only Username, FirstName, LastName, Active and ID, never Email or Password. Case and accents
+  are ignored ("jose" finds "José"), and names are not reduced to English word forms as recipe text is.
+- "npm run search:sync" creates or updates the index, along with the one for recipe search (see
+  recipe.txt). Run it once per database, and again whenever an index definition changes. Without the
+  index, searches return no results rather than an error.

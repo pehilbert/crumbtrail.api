@@ -13,21 +13,26 @@ Validation rules:
 Unknown fields are rejected (400).
 
 Only the author of the recipe can add, edit or delete its entries. Entries of an archived recipe,
-or of a recipe whose author is deactivated, behave as if they don't exist (404).
+or of a recipe whose author is deactivated, behave as if they don't exist (404). So do entries of a
+private recipe, for everyone except its author.
 Error order: 400 (bad ID or body), 401 (token), 404 (entry or recipe), 403 (not the recipe author).
 
 GET /api/v1/journals/{id}
-Returns one journal entry. Does not require auth.
+Returns one journal entry. Auth is optional: a token is
+only needed for your own private recipes, but an invalid or expired one gets a 401.
 
 Successful response (200): journal entry
 Invalid journal ID (not a GUID): 400
+Invalid or expired token: 401
 Entry does not exist, or its recipe is archived: 404
 
 GET /api/v1/recipes/{recipeId}/journals
-Returns a recipe's journal entries, newest first. No pagination yet. Does not require auth.
+Returns a recipe's journal entries, newest first. No pagination yet. Auth is optional: a token is
+only needed for your own private recipes, but an invalid or expired one gets a 401.
 
 Successful response (200): array of journal entries
 Invalid recipe ID: 400
+Invalid or expired token: 401
 Recipe does not exist or is archived: 404
 
 POST /api/v1/recipes/{recipeId}/journals

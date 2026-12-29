@@ -18,6 +18,12 @@ export const DOCS_JSON_PATH = 'api/docs-json';
  */
 export const PUBLIC_EXTENSION = 'x-public';
 
+/**
+ * Marks an operation whose bearer token is optional; `buildOpenApiDocument`
+ * turns it into `security: [{}, { bearer: [] }]`.
+ */
+export const OPTIONAL_AUTH_EXTENSION = 'x-optional-auth';
+
 const BEARER = 'bearer';
 
 /** Security scheme for the password reset token; use with `@ApiBearerAuth(RESET_TOKEN_AUTH)`. */
@@ -98,6 +104,7 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
     .setDescription(
       'Backend for Crumbtrail, a recipe-sharing app. Send `Authorization: Bearer <accessToken>` ' +
         '(from POST /api/v1/users or /api/v1/auth/login) on every endpoint not marked as public. ' +
+        'Where the token is optional, leave the header out to be anonymous: an invalid token still gets a 401. ' +
         'Access tokens are short-lived; browser clients renew them with POST /api/v1/auth/refresh, ' +
         `which reads the httpOnly \`${REFRESH_COOKIE}\` cookie (send credentials on the auth calls). ` +
         "Errors use Nest's standard shape (ErrorResponse).",
@@ -156,6 +163,17 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
         delete (operation as Record<string, unknown>)[PUBLIC_EXTENSION];
         // Keep a route-specific requirement such as the refresh cookie.
         (operation as { security?: unknown[] }).security ??= [];
+      }
+      if (
+        operation &&
+        typeof operation === 'object' &&
+        OPTIONAL_AUTH_EXTENSION in operation
+      ) {
+        delete (operation as Record<string, unknown>)[OPTIONAL_AUTH_EXTENSION];
+        (operation as { security?: unknown[] }).security = [
+          {},
+          { [BEARER]: [] },
+        ];
       }
     }
   }

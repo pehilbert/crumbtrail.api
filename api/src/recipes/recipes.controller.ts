@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -15,17 +17,21 @@ import {
 } from '@nestjs/swagger';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { Public } from '../auth/public.decorator.js';
+import { OptionalAuth } from '../auth/optional-auth.decorator.js';
 import { ApiErrors } from '../openapi/openapi.js';
+import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import type { User } from '../users/user.schema.js';
 import { toJournalView } from './journal.views.js';
 import { JournalsService } from './journals.service.js';
 import type { Recipe } from './recipe.schema.js';
+import { RecipeSearchService } from './recipe-search.service.js';
 import {
   type ArchivedRecipe,
   archivedRecipeSchema,
   type FullRecipe,
   fullRecipeSchema,
+  type RecipePage,
+  recipePageSchema,
   type RecipeSummary,
   recipeSummarySchema,
   toFullRecipe,
@@ -35,13 +41,22 @@ import {
   type CreateRecipeDto,
   createRecipeSchema,
   recipeIdSchema,
+  type SearchRecipesDto,
+  searchRecipesSchema,
   type UpdateRecipeDto,
   updateRecipeSchema,
 } from './recipes.schemas.js';
 import { RecipesService } from './recipes.service.js';
 
 const NOT_FOUND =
-  'Recipe does not exist, is archived, or its author is deactivated';
+  'Recipe does not exist, is archived, is private to someone else, or its author is deactivated';
+
+// Its own, higher limit: search-as-you-type sends many requests.
+const SEARCH_RATE_LIMIT = {
+  name: 'recipe-search',
+  limit: 120,
+  windowMs: 60_000,
+};
 
 @ApiTags('recipes')
 @Controller({ path: 'recipes', version: '1' })
@@ -49,6 +64,7 @@ export class RecipesController {
   constructor(
     private readonly recipes: RecipesService,
     private readonly journals: JournalsService,
+    private readonly recipeSearch: RecipeSearchService,
   ) {}
 
   // Declared before ':id' so "me" is not treated as an ID.
@@ -73,18 +89,54 @@ export class RecipesController {
     );
   }
 
-  @Public()
+  @OptionalAuth()
+  @RateLimit(SEARCH_RATE_LIMIT)
+  @Post('search')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Search public recipes',
+    description:
+      'Matches titles, tags and descriptions, best match first, allowing for small typos and unfinished ' +
+      "words. With several words, a recipe matching any of them is returned. With a token, the caller's own " +
+      'recipes are left out. New and changed recipes can take a few seconds to show up.',
+  })
+  @ApiOkResponse({
+    description:
+      'One page of results. A page past the end has no recipes, and 0 for its start, end and page counts.',
+    standardSchema: recipePageSchema,
+  })
+  @ApiErrors(
+    { 400: 'Invalid body' },
+    { 401: 'Invalid or expired token (no token is fine)' },
+    { 429: 'More than 120 searches a minute from one IP' },
+  )
+  search(
+    @CurrentUser() viewer: User | undefined,
+    @Body({ schema: searchRecipesSchema }) dto: SearchRecipesDto,
+  ): Promise<RecipePage> {
+    return this.recipeSearch.search(dto, viewer);
+  }
+
+  @OptionalAuth()
   @Get(':id')
-  @ApiOperation({ summary: 'Get a recipe with its journal entries' })
+  @ApiOperation({
+    summary: 'Get a recipe with its journal entries',
+    description: 'Private recipes are returned only to their author.',
+  })
   @ApiOkResponse({
     description: 'The recipe, journal entries newest first',
     standardSchema: fullRecipeSchema,
   })
-  @ApiErrors({ 400: 'Invalid recipe ID (not a GUID)' }, { 404: NOT_FOUND })
+  @ApiErrors(
+    { 400: 'Invalid recipe ID (not a GUID)' },
+    { 401: 'Invalid or expired token (no token is fine)' },
+    { 404: NOT_FOUND },
+  )
   async findOne(
     @Param('id', { schema: recipeIdSchema }) id: string,
+    @CurrentUser() viewer: User | undefined,
   ): Promise<FullRecipe> {
-    const { recipe, author } = await this.recipes.getLive(id);
+    const { recipe, author } = await this.recipes.getLive(id, viewer);
     return this.withJournals(recipe, author);
   }
 

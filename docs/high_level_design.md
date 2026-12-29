@@ -22,7 +22,7 @@ Top priority enhancements from the MVP that should be added to make the app comp
     - Change email and password
     - Reactivate a deactivated account
     - Social features!
-    - Discover other users and the recipes they've created
+    - Discover other users and the recipes they've created (recipe search, public/private recipes, user search and listing a user's shared recipes are done)
     - Ability to like, favorite, and comment on recipes
     - More profile features - avatar/profile picture, bio, location (city/state only), privacy settings
     - Friend and follow users!

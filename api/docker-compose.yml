@@ -1,10 +1,17 @@
-# Local MongoDB for development: `docker compose up -d`
+# Local MongoDB for development, with Atlas Search: `docker compose up -d`
+# On port 27018 so it can run next to a MongoDB installed on the machine.
 services:
   mongo:
-    image: mongo:8
+    image: mongodb/mongodb-atlas-local:8
+    # Fixed, because the replica set stored in the volumes refers to it.
+    hostname: mongodb
     ports:
-      - "27017:27017"
+      - "27018:27017"
     volumes:
-      - mongo-data:/data/db
+      - atlas-data:/data/db
+      - atlas-config:/data/configdb
+      - atlas-search:/data/mongot
 volumes:
-  mongo-data:
+  atlas-data:
+  atlas-config:
+  atlas-search:
