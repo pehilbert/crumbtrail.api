@@ -10,8 +10,9 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import {
   backfillRecipeSearchFields,
-  syncRecipeSearchIndex,
+  RECIPE_SEARCH_DEFINITION,
 } from '../src/recipes/recipe-search.index.js';
+import { syncSearchIndex } from '../src/search/search-index.js';
 
 interface Account {
   id: string;
@@ -111,7 +112,7 @@ describe('Recipe search (e2e)', () => {
     app = configureApp(moduleRef.createNestApplication()) as typeof app;
     await app.init();
     connection = app.get<Connection>(getConnectionToken());
-    await syncRecipeSearchIndex(connection);
+    await syncSearchIndex(connection, RECIPE_SEARCH_DEFINITION);
   });
 
   afterEach(async () => {
@@ -313,7 +314,7 @@ describe('Recipe search (e2e)', () => {
 
     expect(await backfillRecipeSearchFields(connection)).toBeGreaterThan(0);
     expect(await backfillRecipeSearchFields(connection)).toBe(0);
-    await syncRecipeSearchIndex(connection);
+    await syncSearchIndex(connection, RECIPE_SEARCH_DEFINITION);
     await eventually(async () => {
       expect(await titles('soup')).toEqual(['Old Soup']);
     });

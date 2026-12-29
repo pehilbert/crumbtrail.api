@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  pageInfoShape,
+  type PageRequest,
+  toPageInfo,
+} from '../pagination/pagination.js';
 import type { User } from '../users/user.schema.js';
 import { type JournalView, journalViewSchema } from './journal.views.js';
 import { RECIPE_VISIBILITIES, type Recipe } from './recipe.schema.js';
@@ -43,7 +48,7 @@ export const recipeSummarySchema = recipeViewSchema
   .meta({ id: 'RecipeSummary' });
 export type RecipeSummary = z.infer<typeof recipeSummarySchema>;
 
-/** One search result: only what a recipe card needs. */
+/** A recipe in a list: only what a recipe card needs. */
 export const recipeCardSchema = recipeViewSchema
   .pick({
     id: true,
@@ -56,18 +61,14 @@ export const recipeCardSchema = recipeViewSchema
   .meta({ id: 'RecipeCard' });
 export type RecipeCard = z.infer<typeof recipeCardSchema>;
 
-/** POST /recipes/search. The start, end and page counts are 0 on an empty page. */
-export const recipeSearchResultsSchema = z
-  .object({
-    page: z.int(),
-    pageStartRecord: z.int(),
-    pageEndRecord: z.int(),
-    pageRecords: z.int(),
-    totalRecords: z.int(),
-    recipes: z.array(recipeCardSchema),
-  })
+/**
+ * One page of recipe cards: POST /recipes/search and GET /users/{id}/recipes.
+ * The ID predates the second, and is kept because clients may use it.
+ */
+export const recipePageSchema = z
+  .object({ ...pageInfoShape, recipes: z.array(recipeCardSchema) })
   .meta({ id: 'RecipeSearchResults' });
-export type RecipeSearchResults = z.infer<typeof recipeSearchResultsSchema>;
+export type RecipePage = z.infer<typeof recipePageSchema>;
 
 /** Response to DELETE /recipes/{id}. */
 export const archivedRecipeSchema = z
@@ -112,7 +113,7 @@ export function toRecipeSummary(
   return { ...toRecipeView(recipe, author), journalCount };
 }
 
-/** The fields of a recipe that a search result shows. */
+/** The fields of a recipe that a card shows. */
 export type RecipeCardFields = Pick<
   Recipe,
   '_id' | 'authorId' | 'title' | 'description' | 'tags' | 'timeEstimateMinutes'
@@ -132,19 +133,10 @@ export function toRecipeCard(
   };
 }
 
-export function toRecipeSearchResults(
+export function toRecipePage(
   recipes: RecipeCard[],
-  { page, pageSize }: { page: number; pageSize: number },
+  request: PageRequest,
   totalRecords: number,
-): RecipeSearchResults {
-  const before = (page - 1) * pageSize;
-  const pageRecords = recipes.length;
-  return {
-    page,
-    pageStartRecord: pageRecords > 0 ? before + 1 : 0,
-    pageEndRecord: pageRecords > 0 ? before + pageRecords : 0,
-    pageRecords,
-    totalRecords,
-    recipes,
-  };
+): RecipePage {
+  return { ...toPageInfo(request, recipes.length, totalRecords), recipes };
 }

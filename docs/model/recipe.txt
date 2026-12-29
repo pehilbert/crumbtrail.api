@@ -33,6 +33,7 @@ Notes:
   on deactivation; reactivating an account (later functionality) must set it back to true.
 - Search uses the Atlas Search index "recipeSearch" (defined in api/src/recipes/recipe-search.index.ts).
   "npm run search:sync" fills in missing Visibility and AuthorActive values and creates or updates the
-  index. Run it once per database, and again whenever the index definition changes. Without the index,
-  searches return no results rather than an error.
+  index, along with the one for user search (see user.txt). Run it once per database, and again
+  whenever an index definition changes. Without the index, searches return no results rather than an
+  error.
 - Adding or changing journal entries does not change the recipe's EditedAt.

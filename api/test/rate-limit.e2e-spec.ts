@@ -80,11 +80,13 @@ describe('Rate limits (e2e)', () => {
     await reset().expect(429);
   });
 
-  it('allows 120 searches a minute, apart from the default limit', async () => {
+  it('allows 120 searches a minute of each kind, apart from the default limit', async () => {
     // An empty body is rejected after the limit is counted, so no search index is needed.
-    const search = () => http().post('/api/v1/recipes/search').send({});
-    for (let i = 0; i < 120; i++) await search().expect(400);
-    await search().expect(429);
+    for (const path of ['/api/v1/recipes/search', '/api/v1/users/search']) {
+      const search = () => http().post(path).send({});
+      for (let i = 0; i < 120; i++) await search().expect(400);
+      await search().expect(429);
+    }
     await presentCode().expect(400);
     await http().get(`/api/v1/recipes/${randomUUID()}`).expect(404);
   });

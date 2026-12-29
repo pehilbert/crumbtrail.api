@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -20,8 +21,16 @@ import {
 } from '@nestjs/swagger';
 import { type AccessToken, accessTokenSchema } from '../auth/auth.views.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { OptionalAuth } from '../auth/optional-auth.decorator.js';
 import { Public } from '../auth/public.decorator.js';
 import { RecipeAuthorsService } from '../recipes/recipe-authors.service.js';
+import {
+  type RecipePage,
+  recipePageSchema,
+  toRecipeCard,
+  toRecipePage,
+} from '../recipes/recipe.views.js';
+import { SharedRecipesService } from '../recipes/shared-recipes.service.js';
 import { RateLimit } from '../rate-limit/rate-limit.decorator.js';
 import { authRateLimit } from '../rate-limit/rate-limit.service.js';
 import {
@@ -33,6 +42,7 @@ import { TokenService } from '../security/token.service.js';
 import { RefreshCookie } from '../sessions/refresh-cookie.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { EmailVerificationService } from './email-verification.service.js';
+import { UserSearchService } from './user-search.service.js';
 import type { User } from './user.schema.js';
 import {
   type DeactivatedUser,
@@ -43,15 +53,30 @@ import {
   publicProfileSchema,
   toPrivateProfile,
   toPublicProfile,
+  type UserSearchResults,
+  userSearchResultsSchema,
 } from './user.views.js';
 import {
   type CreateUserDto,
   createUserSchema,
+  type SearchUsersDto,
+  searchUsersSchema,
   type UpdateUserDto,
   updateUserSchema,
   userIdSchema,
+  type UserRecipesQuery,
+  userRecipesQuerySchema,
 } from './users.schemas.js';
 import { UsersService } from './users.service.js';
+
+const NOT_FOUND = 'User does not exist or is deactivated';
+
+// Its own, higher limit: search-as-you-type sends many requests.
+const SEARCH_RATE_LIMIT = {
+  name: 'user-search',
+  limit: 120,
+  windowMs: 60_000,
+};
 
 @ApiTags('users')
 @Controller({ path: 'users', version: '1' })
@@ -63,6 +88,8 @@ export class UsersController {
     private readonly refreshCookie: RefreshCookie,
     private readonly emailVerification: EmailVerificationService,
     private readonly recipeAuthors: RecipeAuthorsService,
+    private readonly sharedRecipes: SharedRecipesService,
+    private readonly userSearch: UserSearchService,
   ) {}
 
   @Public()
@@ -103,6 +130,36 @@ export class UsersController {
     return toPrivateProfile(user);
   }
 
+  @OptionalAuth()
+  @RateLimit(SEARCH_RATE_LIMIT)
+  @Post('search')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Search users',
+    description:
+      'Matches usernames, first names and last names, best match first, allowing for small typos and ' +
+      'unfinished words. With several words, every word must match. A "@" at the start of a word is ignored. ' +
+      'Emails are never searched. With a token, the caller is left out. New and changed users can take a few ' +
+      'seconds to show up.',
+  })
+  @ApiOkResponse({
+    description:
+      'One page of results, each with the number of recipes the user has shared and the newest 3. A page ' +
+      'past the end has no users, and 0 for its start, end and page counts.',
+    standardSchema: userSearchResultsSchema,
+  })
+  @ApiErrors(
+    { 400: 'Invalid body' },
+    { 401: 'Invalid or expired token (no token is fine)' },
+    { 429: 'More than 120 searches a minute from one IP' },
+  )
+  search(
+    @CurrentUser() viewer: User | undefined,
+    @Body({ schema: searchUsersSchema }) dto: SearchUsersDto,
+  ): Promise<UserSearchResults> {
+    return this.userSearch.search(dto, viewer);
+  }
+
   @Public()
   @Get(':id')
   @ApiOperation({ summary: "Get a user's public profile" })
@@ -110,16 +167,44 @@ export class UsersController {
     description: 'The public profile',
     standardSchema: publicProfileSchema,
   })
-  @ApiErrors(
-    { 400: 'Invalid user ID (not a GUID)' },
-    { 404: 'User does not exist or is deactivated' },
-  )
+  @ApiErrors({ 400: 'Invalid user ID (not a GUID)' }, { 404: NOT_FOUND })
   async findOne(
     @Param('id', { schema: userIdSchema }) id: string,
   ): Promise<PublicProfile> {
     const user = await this.users.findActiveById(id);
     if (!user) throw new NotFoundException('User not found');
     return toPublicProfile(user);
+  }
+
+  @Public()
+  @Get(':id/recipes')
+  @ApiOperation({
+    summary: 'List the recipes a user has shared',
+    description:
+      'Newest first. Private and archived recipes are never included, not even for their author (use ' +
+      'GET /api/v1/recipes/me for that).',
+  })
+  @ApiOkResponse({
+    description:
+      'One page of recipe cards. A page past the end has no recipes, and 0 for its start, end and page counts.',
+    standardSchema: recipePageSchema,
+  })
+  @ApiErrors(
+    { 400: 'Invalid user ID (not a GUID), page or pageSize' },
+    { 404: NOT_FOUND },
+  )
+  async recipes(
+    @Param('id', { schema: userIdSchema }) id: string,
+    @Query({ schema: userRecipesQuerySchema }) query: UserRecipesQuery,
+  ): Promise<RecipePage> {
+    const author = await this.users.findActiveById(id);
+    if (!author) throw new NotFoundException('User not found');
+    const { recipes, total } = await this.sharedRecipes.list(id, query);
+    return toRecipePage(
+      recipes.map((recipe) => toRecipeCard(recipe, author)),
+      query,
+      total,
+    );
   }
 
   @Patch(':id')

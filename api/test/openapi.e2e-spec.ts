@@ -59,7 +59,9 @@ describe('OpenAPI document (e2e)', () => {
       '/api/v1/recipes/{recipeId}/journals',
       '/api/v1/users',
       '/api/v1/users/me',
+      '/api/v1/users/search',
       '/api/v1/users/{id}',
+      '/api/v1/users/{id}/recipes',
     ]);
   });
 
@@ -70,6 +72,9 @@ describe('OpenAPI document (e2e)', () => {
       scheme: 'bearer',
     });
     expect(document.paths['/api/v1/auth/login'].post.security).toEqual([]);
+    expect(document.paths['/api/v1/users/{id}/recipes'].get.security).toEqual(
+      [],
+    );
     expect(
       document.paths['/api/v1/recipes/{id}'].patch.security,
     ).toBeUndefined();
@@ -82,6 +87,7 @@ describe('OpenAPI document (e2e)', () => {
       document.paths['/api/v1/recipes/{id}'].get,
       document.paths['/api/v1/recipes/{recipeId}/journals'].get,
       document.paths['/api/v1/journals/{id}'].get,
+      document.paths['/api/v1/users/search'].post,
     ]) {
       expect(operation.security).toEqual([{}, { bearer: [] }]);
     }

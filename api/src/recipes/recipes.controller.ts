@@ -30,8 +30,8 @@ import {
   archivedRecipeSchema,
   type FullRecipe,
   fullRecipeSchema,
-  type RecipeSearchResults,
-  recipeSearchResultsSchema,
+  type RecipePage,
+  recipePageSchema,
   type RecipeSummary,
   recipeSummarySchema,
   toFullRecipe,
@@ -103,7 +103,7 @@ export class RecipesController {
   @ApiOkResponse({
     description:
       'One page of results. A page past the end has no recipes, and 0 for its start, end and page counts.',
-    standardSchema: recipeSearchResultsSchema,
+    standardSchema: recipePageSchema,
   })
   @ApiErrors(
     { 400: 'Invalid body' },
@@ -113,7 +113,7 @@ export class RecipesController {
   search(
     @CurrentUser() viewer: User | undefined,
     @Body({ schema: searchRecipesSchema }) dto: SearchRecipesDto,
-  ): Promise<RecipeSearchResults> {
+  ): Promise<RecipePage> {
     return this.recipeSearch.search(dto, viewer);
   }
 

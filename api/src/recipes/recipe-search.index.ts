@@ -1,4 +1,5 @@
 import type { Connection } from 'mongoose';
+import type { SearchIndex } from '../search/search-index.js';
 
 export const RECIPE_SEARCH_INDEX = 'recipeSearch';
 
@@ -17,19 +18,23 @@ const prefixes = {
 const searchable = { ...stemmed, multi: { exact } };
 
 /** Atlas Search index on the recipes collection. Run `npm run search:sync` after changing it. */
-export const RECIPE_SEARCH_DEFINITION = {
-  mappings: {
-    dynamic: false,
-    fields: {
-      title: [searchable, prefixes],
-      tags: [searchable, prefixes],
-      description: searchable,
-      archived: { type: 'boolean' },
-      authorActive: { type: 'boolean' },
-      visibility: { type: 'token' },
-      authorId: { type: 'token' },
-      publishedAt: { type: 'date' },
-      _id: { type: 'token' },
+export const RECIPE_SEARCH_DEFINITION: SearchIndex = {
+  collection: 'recipes',
+  name: RECIPE_SEARCH_INDEX,
+  definition: {
+    mappings: {
+      dynamic: false,
+      fields: {
+        title: [searchable, prefixes],
+        tags: [searchable, prefixes],
+        description: searchable,
+        archived: { type: 'boolean' },
+        authorActive: { type: 'boolean' },
+        visibility: { type: 'token' },
+        authorId: { type: 'token' },
+        publishedAt: { type: 'date' },
+        _id: { type: 'token' },
+      },
     },
   },
 };
@@ -60,61 +65,4 @@ export async function backfillRecipeSearchFields(
     ),
   ]);
   return results.reduce((sum, result) => sum + result.modifiedCount, 0);
-}
-
-interface SearchIndexStatus {
-  id: string;
-  name: string;
-  status: string;
-  queryable: boolean;
-}
-
-/**
- * Creates the search index, or updates it to the current definition, and waits
- * until it is ready to use.
- */
-export async function syncRecipeSearchIndex(
-  connection: Connection,
-  timeoutMs = 300_000,
-): Promise<void> {
-  // An index can't be created on a collection that doesn't exist yet.
-  const existing = await connection.listCollections();
-  if (!existing.some(({ name }) => name === 'recipes')) {
-    await connection.createCollection('recipes');
-  }
-
-  const recipes = connection.collection('recipes');
-  const find = async () => {
-    const [index] = await recipes
-      .listSearchIndexes(RECIPE_SEARCH_INDEX)
-      .toArray();
-    return index as unknown as SearchIndexStatus | undefined;
-  };
-
-  if (await find()) {
-    await recipes.updateSearchIndex(
-      RECIPE_SEARCH_INDEX,
-      RECIPE_SEARCH_DEFINITION,
-    );
-  } else {
-    await recipes.createSearchIndex({
-      name: RECIPE_SEARCH_INDEX,
-      definition: RECIPE_SEARCH_DEFINITION,
-    });
-  }
-
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const index = await find();
-    if (index?.status === 'READY' && index.queryable) return;
-    if (index?.status === 'FAILED') {
-      throw new Error('The recipe search index failed to build');
-    }
-    if (Date.now() > deadline) {
-      throw new Error(
-        `The recipe search index is not ready yet (status: ${index?.status ?? 'unknown'})`,
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
 }
