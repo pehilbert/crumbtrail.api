@@ -1,6 +1,6 @@
 {
   "name": "crumbtrail-api",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "description": "Backend REST API for Crumbtrail, the recipe sharing app.",
   "author": "Peter Hilbert",
   "private": true,
